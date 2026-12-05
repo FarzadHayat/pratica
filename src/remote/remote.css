@@ -1,0 +1,246 @@
+/*
+  Phone remote. One hand, portrait, big enough to hit with a toe. Everything here is prefixed rem-.
+  styles.css loads after this file, so rules that restyle .btn carry the .rem class to win.
+*/
+
+.rem {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  /* A fixed height, so the pad's rows split what is left instead of growing to fit their labels. */
+  block-size: 100dvh;
+  max-inline-size: 32rem;
+  margin-inline: auto;
+  padding: max(0.4rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
+    max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rem-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-block-size: 2.75rem;
+}
+
+.rem .rem-back {
+  min-block-size: 2.75rem;
+  margin-inline-start: -0.5rem;
+  padding-inline: 0.5rem 0.85rem;
+  color: var(--chalk-dim);
+  text-decoration: none;
+}
+
+.rem-link {
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--chalk-dim);
+}
+
+.rem-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.9rem;
+  min-block-size: 0;
+}
+
+/* What is on the big screen */
+
+.rem-now {
+  display: grid;
+  gap: 0.3rem;
+  padding-block-start: 0.25rem;
+}
+
+.rem-now h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--step-2);
+}
+
+.rem-now[data-idle] h1 {
+  color: var(--chalk-dim);
+}
+
+.rem-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  color: var(--chalk-dim);
+}
+
+.rem-section {
+  color: var(--loop);
+  font-weight: 600;
+}
+
+.rem-progress {
+  inline-size: 100%;
+  block-size: 0.25rem;
+  margin-block-start: 0.2rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.rem-progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.rem-progress::-webkit-progress-value {
+  background: var(--chalk);
+}
+
+.rem-progress::-moz-progress-bar {
+  background: var(--chalk);
+}
+
+/* The pad. Rows share the height left over. Each minimum is its share times 3.15rem, so a small phone fits without scrolling. */
+
+.rem-pad {
+  container: rem-pad / inline-size;
+  display: grid;
+  grid-template-rows:
+    minmax(2.85rem, 0.9fr) minmax(2.85rem, 0.9fr) minmax(6.3rem, 2fr) minmax(3.45rem, 1.1fr)
+    minmax(6.3rem, 2fr);
+  gap: 0.5rem;
+  min-block-size: 0;
+}
+
+.rem-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  min-block-size: 0;
+}
+
+.rem .rem-key {
+  flex-direction: column;
+  gap: 0.25rem;
+  block-size: 100%;
+  inline-size: 100%;
+  padding: 0.35rem 0.25rem;
+  border-radius: var(--radius-l);
+  font-size: var(--step--1);
+  line-height: 1.15;
+  text-align: center;
+}
+
+.rem-key svg {
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+}
+
+.rem-row-nav .rem-key {
+  color: var(--chalk-dim);
+  background: transparent;
+}
+
+.rem-row-toggles .rem-key {
+  flex-direction: row;
+  gap: 0.6rem;
+  font-size: var(--step-1);
+}
+
+/* Loop is yellow tape, on the remote as on the floor. */
+.rem .rem-loop[aria-pressed='true'] {
+  background: var(--loop);
+  border-color: var(--loop);
+  color: var(--loop-ink);
+}
+
+.rem .rem-restart {
+  color: var(--loop);
+  border-color: color-mix(in oklab, var(--loop) 45%, var(--floor));
+}
+
+.rem-row-speed {
+  grid-template-columns: minmax(4rem, 1fr) minmax(0, 1.7fr) minmax(4rem, 1fr);
+  grid-auto-flow: row;
+}
+
+.rem-row-speed .rem-key svg {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+}
+
+.rem-speed {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  min-inline-size: 0;
+}
+
+.rem-speed-value {
+  font-family: var(--font-display);
+  font-stretch: 75%;
+  font-weight: 750;
+  font-size: clamp(3.25rem, 19vw, 5.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+
+.rem .rem-reset {
+  min-block-size: 2.75rem;
+  padding-inline: 1.1em;
+  border-radius: 999px;
+  font-size: var(--step--1);
+}
+
+.rem-row-seek .rem-key {
+  font-size: var(--step-0);
+}
+
+.rem .rem-play {
+  gap: 0.6rem;
+  block-size: 100%;
+  inline-size: 100%;
+  border-radius: var(--radius-l);
+  font-family: var(--font-display);
+  font-stretch: 85%;
+  font-size: var(--step-3);
+  font-weight: 700;
+}
+
+.rem-play svg {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+
+/* On a narrow phone the four small keys keep their words and drop their icons, and labels stay on one line. */
+@container rem-pad (max-width: 21rem) {
+  .rem-row-nav .rem-key svg {
+    display: none;
+  }
+
+  .rem-row-seek .rem-key {
+    font-size: var(--step--1);
+  }
+}
+
+/* A phone lying on its side, or a very short window: let the page scroll instead of squashing. */
+@media (max-height: 34rem) {
+  .rem {
+    block-size: auto;
+    min-block-size: 100dvh;
+  }
+
+  .rem-pad {
+    grid-template-rows: none;
+    grid-auto-rows: minmax(4rem, auto);
+  }
+
+  .rem .rem-play {
+    min-block-size: 5.5rem;
+  }
+}

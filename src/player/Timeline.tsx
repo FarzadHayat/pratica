@@ -1,0 +1,156 @@
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import type { Section } from '../../shared/types'
+import { formatTime } from '../lib/format'
+import type { Engine } from './engine'
+import { useEngine } from './hooks'
+import { sortedSections } from './loop'
+
+interface Props {
+  engine: Engine
+  sections: Section[]
+}
+
+/**
+ * The clip laid out like a strip of floor: saved sections are pieces of tape stuck
+ * above it, the loop being drilled is the yellow stretch, and the playhead runs along it.
+ */
+export function Timeline({ engine, sections }: Props) {
+  const duration = useEngine(engine, (s) => s.duration)
+  const range = useEngine(engine, (s) => s.range)
+  const loopOn = useEngine(engine, (s) => s.loopOn)
+  const activeId = useEngine(engine, (s) => s.activeSectionId)
+
+  const rootRef = useRef<HTMLDivElement>(null)
+  const seekRef = useRef<HTMLInputElement>(null)
+  const nowRef = useRef<HTMLSpanElement>(null)
+  const scrubbing = useRef(false)
+
+  // The playhead moves every frame, so it is written straight to the DOM.
+  useEffect(
+    () =>
+      engine.onTime((time) => {
+        const fraction = duration > 0 ? time / duration : 0
+        rootRef.current?.style.setProperty('--at', String(fraction))
+        if (nowRef.current) nowRef.current.textContent = formatTime(time, true)
+        const seek = seekRef.current
+        if (seek && !scrubbing.current) {
+          seek.value = String(time)
+          seek.setAttribute('aria-valuetext', `${formatTime(time)} of ${formatTime(duration)}`)
+        }
+      }),
+    [engine, duration],
+  )
+
+  const pct = (time: number) => `${duration > 0 ? (time / duration) * 100 : 0}%`
+
+  return (
+    <div className="tl" ref={rootRef}>
+      <div className="tl-tapes">
+        {sortedSections(sections).map((section) => (
+          <button
+            key={section.id}
+            type="button"
+            className="tl-tape"
+            data-status={section.status}
+            aria-pressed={section.id === activeId}
+            style={{ insetInlineStart: pct(section.start), inlineSize: pct(section.end - section.start) }}
+            title={section.name}
+            onClick={() => engine.activateSection(section)}
+          >
+            <span>{section.name}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="tl-track">
+        <div className="tl-rail" />
+        {range && (
+          <div
+            className="tl-loop"
+            data-on={loopOn}
+            style={{ insetInlineStart: pct(range.start), inlineSize: pct(range.end - range.start) }}
+          />
+        )}
+        <div className="tl-head" />
+        <input
+          ref={seekRef}
+          className="tl-seek"
+          type="range"
+          min={0}
+          max={duration}
+          step={0.01}
+          defaultValue={0}
+          aria-label="Position in clip"
+          onPointerDown={() => {
+            scrubbing.current = true
+          }}
+          onPointerUp={() => {
+            scrubbing.current = false
+          }}
+          onPointerCancel={() => {
+            scrubbing.current = false
+          }}
+          onInput={(event) => engine.seekTo(Number(event.currentTarget.value))}
+        />
+        {range && (
+          <>
+            <Handle engine={engine} edge="start" time={range.start} left={pct(range.start)} />
+            <Handle engine={engine} edge="end" time={range.end} left={pct(range.end)} />
+          </>
+        )}
+      </div>
+
+      <div className="tl-times">
+        <span ref={nowRef}>0:00.0</span>
+        <span>{formatTime(duration, true)}</span>
+      </div>
+    </div>
+  )
+}
+
+interface HandleProps {
+  engine: Engine
+  edge: 'start' | 'end'
+  time: number
+  left: string
+}
+
+/** One end of the loop. Drag it, or focus it and use the arrow keys. */
+function Handle({ engine, edge, time, left }: HandleProps) {
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const handle = event.currentTarget
+    if (!handle.hasPointerCapture(event.pointerId)) return
+    const track = handle.parentElement!.getBoundingClientRect()
+    const { range, duration } = engine.state
+    if (!range || track.width === 0) return
+    const target = ((event.clientX - track.left) / track.width) * duration
+    engine.nudge(edge, target - range[edge])
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const step = event.shiftKey ? engine.frameDuration : 0.1
+    if (event.key === 'ArrowLeft') engine.nudge(edge, -step)
+    else if (event.key === 'ArrowRight') engine.nudge(edge, step)
+    else return
+    event.preventDefault()
+  }
+
+  return (
+    <button
+      type="button"
+      className="tl-handle"
+      data-edge={edge}
+      data-arrows="true"
+      style={{ insetInlineStart: left }}
+      aria-label={`Loop ${edge}, ${formatTime(time, true)}. Arrow keys move it.`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onKeyDown={onKeyDown}
+    />
+  )
+}

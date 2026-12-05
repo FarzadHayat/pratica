@@ -1,0 +1,988 @@
+/* Player screen. Everything here is prefixed pl-, tl-, sec-, cam- or keys-. */
+
+.pl {
+  display: grid;
+  grid-template:
+    'top' auto
+    'stage' minmax(0, 1fr)
+    'dock' auto / minmax(0, 1fr);
+  block-size: 100dvh;
+  background: var(--floor);
+  overflow: hidden;
+}
+
+@media (min-width: 62rem) {
+  .pl[data-panel='true'] {
+    grid-template:
+      'top top' auto
+      'stage panel' minmax(0, 1fr)
+      'dock panel' auto / minmax(0, 1fr) 21rem;
+  }
+}
+
+.pl-missing {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.25rem;
+  min-block-size: 100dvh;
+  padding: var(--gutter);
+  text-align: center;
+}
+
+.pl-missing h1 {
+  font-size: var(--step-2);
+}
+
+/* Top bar */
+
+.pl-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem max(0.5rem, env(safe-area-inset-right, 0px)) 0.4rem max(0.5rem, env(safe-area-inset-left, 0px));
+  padding-block-start: max(0.4rem, env(safe-area-inset-top, 0px));
+}
+
+.pl-title {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.pl-title h1 {
+  font-size: var(--step-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.pl-title p {
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pl-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+@media (max-width: 47.99rem) {
+  .pl-tools .pl-tool {
+    padding: 0;
+    inline-size: var(--target-size);
+  }
+
+  .pl-tools .pl-tool span,
+  .pl-tools .pl-keys {
+    display: none;
+  }
+}
+
+/* Stage */
+
+.pl-stage {
+  grid-area: stage;
+  position: relative;
+  display: flex;
+  gap: 3px;
+  min-block-size: 0;
+  background: var(--stage);
+  overflow: hidden;
+}
+
+.pl-view {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+  container: view / size;
+}
+
+.pl-touch {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pl-frame {
+  inline-size: 100%;
+  block-size: 100%;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.pl-frame[data-zoomed='true'] {
+  cursor: grab;
+}
+
+.pl-video {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  object-fit: contain;
+}
+
+.pl-frame[data-mirror='true'] .pl-video {
+  transform: scaleX(-1);
+}
+
+/* Readouts over the picture, sized to be read from across the room. */
+
+.pl-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.pl-hud-corner {
+  position: absolute;
+  inset-block-start: clamp(0.5rem, 3cqmin, 1.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pl-hud-start {
+  inset-inline-start: clamp(0.5rem, 3cqmin, 1.5rem);
+  align-items: flex-start;
+}
+
+.pl-hud-end {
+  inset-inline-end: clamp(0.5rem, 3cqmin, 1.5rem);
+  align-items: flex-end;
+}
+
+/* A badge is a torn-off piece of tape. */
+.pl-badge {
+  padding: 0.15em 0.7em;
+  background: var(--tape);
+  color: var(--tape-ink);
+  font-family: var(--font-display);
+  font-stretch: 85%;
+  font-weight: 700;
+  font-size: clamp(0.9rem, 4.5cqmin, 2rem);
+  line-height: 1.25;
+  rotate: -1.5deg;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.25em) 50%, 100% 100%, 0 100%, 0.25em 50%);
+}
+
+.pl-badge-big {
+  background: var(--chalk);
+  color: var(--floor);
+  font-size: clamp(1.25rem, 8cqmin, 3.75rem);
+  rotate: 1deg;
+}
+
+.pl-badge-loop {
+  background: var(--loop);
+  color: var(--loop-ink);
+  rotate: -1deg;
+}
+
+.pl-badge-you {
+  position: absolute;
+  inset-block-start: clamp(0.5rem, 3cqmin, 1.5rem);
+  inset-inline-end: clamp(0.5rem, 3cqmin, 1.5rem);
+  background: var(--you);
+  color: var(--you-ink);
+  pointer-events: none;
+}
+
+.pl-flash,
+.pl-count {
+  font-family: var(--font-display);
+  font-stretch: 80%;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  color: var(--chalk);
+  text-shadow:
+    0 0 0.25em rgb(0 0 0 / 0.85),
+    0 0.04em 0.08em rgb(0 0 0 / 0.9);
+}
+
+.pl-flash {
+  max-inline-size: 90%;
+  font-size: clamp(2rem, 15cqmin, 8rem);
+  animation: pl-flash 1100ms var(--ease-out) both;
+}
+
+.pl-count {
+  font-size: clamp(5rem, 45cqmin, 18rem);
+  color: var(--loop);
+  animation: pl-count 1000ms var(--ease-out) both;
+}
+
+@keyframes pl-flash {
+  0% {
+    opacity: 0;
+    scale: 0.92;
+  }
+  12%,
+  60% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes pl-count {
+  0% {
+    scale: 1.15;
+    opacity: 0.4;
+  }
+  25% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The message still has to go away, just without the movement. */
+  .pl-flash {
+    animation: pl-flash-plain 1100ms steps(1, end) both !important;
+  }
+
+  @keyframes pl-flash-plain {
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+/* Camera */
+
+.cam-side {
+  background: #0b0810;
+}
+
+.cam-video {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  transform: scaleX(-1);
+}
+
+.cam-problem {
+  display: grid;
+  place-items: center;
+  block-size: 100%;
+  padding: 1rem;
+  text-align: center;
+  color: var(--chalk-dim);
+}
+
+.cam-float {
+  position: absolute;
+  z-index: 5;
+  aspect-ratio: 3 / 4;
+  translate: -50% -50%;
+  border-radius: var(--radius-m);
+  outline: 3px solid var(--you);
+  background: #0b0810;
+  overflow: hidden;
+}
+
+.cam-grip {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cam-grip:active {
+  cursor: grabbing;
+}
+
+.cam-grip:focus-visible {
+  outline-offset: -4px;
+}
+
+.cam-tools {
+  position: absolute;
+  inset-inline-end: 0.3rem;
+  inset-block-end: 0.3rem;
+  display: flex;
+  gap: 0.3rem;
+}
+
+.cam-tools .btn {
+  background: rgb(27 23 34 / 0.75);
+  border-color: transparent;
+}
+
+/* Dock */
+
+.pl-dock {
+  grid-area: dock;
+  container: dock / inline-size;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem max(0.75rem, env(safe-area-inset-right, 0px)) max(0.6rem, env(safe-area-inset-bottom, 0px))
+    max(0.75rem, env(safe-area-inset-left, 0px));
+  border-block-start: 1px solid var(--line);
+}
+
+.pl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+}
+
+.pl-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.pl-play {
+  inline-size: 4.25rem;
+  block-size: 3rem;
+  border-radius: 999px;
+}
+
+.pl-play svg {
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+}
+
+.pl-save {
+  background: var(--loop);
+  border-color: var(--loop);
+  color: var(--loop-ink);
+}
+
+.pl-save:hover {
+  background: color-mix(in oklab, var(--loop) 88%, white);
+  border-color: transparent;
+}
+
+.pl-speed {
+  flex-wrap: nowrap;
+}
+
+.pl-speed-value {
+  min-inline-size: 5ch;
+  min-block-size: var(--target-size);
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--chalk);
+  font-family: var(--font-display);
+  font-stretch: 85%;
+  font-weight: 700;
+  font-size: var(--step-2);
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+}
+
+.pl-speed-slider {
+  inline-size: 9rem;
+}
+
+@container dock (inline-size < 44rem) {
+  .pl-controls {
+    justify-content: center;
+  }
+
+  .pl-transport {
+    inline-size: 100%;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+
+  .pl-loopgroup {
+    justify-content: center;
+  }
+
+  .pl-speed {
+    inline-size: 100%;
+  }
+
+  .pl-speed-slider {
+    flex: 1;
+    inline-size: auto;
+    min-inline-size: 0;
+  }
+}
+
+/* Loop options popover */
+
+.pl-pop {
+  position-area: top;
+  position-try-fallbacks: top span-right, top span-left;
+  inset: auto;
+  margin: 0 0 0.5rem;
+  inline-size: min(20rem, calc(100vw - 1rem));
+  padding: 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--floor-raised);
+  color: var(--chalk);
+}
+
+.pl-pop:popover-open {
+  display: grid;
+  gap: 1rem;
+}
+
+.pl-edges {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.pl-edge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pl-edge-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.pl-edge-time {
+  min-inline-size: 5ch;
+  text-align: center;
+}
+
+.pl-gaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pl-gaps legend {
+  inline-size: 100%;
+  margin-block-end: 0.4rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.pl-gap span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target-size);
+  min-inline-size: 3.2rem;
+  padding: 0 0.7em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.pl-gap input:checked + span {
+  background: var(--chalk);
+  border-color: var(--chalk);
+  color: var(--floor);
+  font-weight: 650;
+}
+
+.pl-gap input:focus-visible + span {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+
+.pl-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-block-size: var(--target-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pl-check input {
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  accent-color: var(--loop);
+}
+
+/* Timeline */
+
+.tl {
+  --at: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.tl-tapes {
+  position: relative;
+  block-size: max(1.5rem, calc(var(--target-size) * 0.72));
+}
+
+.tl-tapes:empty {
+  display: none;
+}
+
+.tl-tape {
+  position: absolute;
+  inset-block: 0;
+  min-inline-size: 0.6rem;
+  padding: 0 0.45rem;
+  border: 0;
+  background: var(--floor-high);
+  color: var(--chalk);
+  font-size: var(--step--1);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 50%, 100% 100%, 0 100%, 3px 50%);
+}
+
+.tl-tape span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tl-tape:hover {
+  background: var(--line-strong);
+}
+
+.tl-tape[data-status='drilling'] {
+  box-shadow: inset 0 -3px 0 var(--loop);
+}
+
+.tl-tape[data-status='got-it'] {
+  box-shadow: inset 0 -3px 0 var(--you);
+}
+
+.tl-tape[aria-pressed='true'] {
+  background: var(--loop);
+  color: var(--loop-ink);
+  box-shadow: none;
+}
+
+.tl-tape:focus-visible {
+  outline-offset: -2px;
+  outline-color: var(--chalk);
+}
+
+.tl-track {
+  position: relative;
+  block-size: max(2rem, var(--target-size));
+  border-radius: var(--radius-s);
+}
+
+.tl-track:has(.tl-seek:focus-visible) {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+
+.tl-rail,
+.tl-loop {
+  position: absolute;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.tl-rail {
+  inset-inline: 0;
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--chalk-faint) calc(var(--at) * 100%),
+    var(--line) calc(var(--at) * 100%)
+  );
+}
+
+.tl-loop {
+  block-size: 1rem;
+  background: var(--loop);
+  opacity: 0.85;
+  mix-blend-mode: screen;
+}
+
+/* Loop switched off: the stretch is kept but only outlined. */
+.tl-loop[data-on='false'] {
+  background: none;
+  outline: 2px dashed var(--loop);
+  outline-offset: -2px;
+  mix-blend-mode: normal;
+}
+
+.tl-head {
+  position: absolute;
+  inset-block: 8%;
+  inset-inline-start: calc(var(--at) * 100%);
+  inline-size: 3px;
+  translate: -50%;
+  border-radius: 2px;
+  background: var(--chalk);
+  box-shadow: 0 0 0 1.5px var(--floor);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* The real slider is invisible and sits on top; the layers above are its picture. */
+.tl-seek {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.tl-seek:focus {
+  outline: none;
+}
+
+.tl-seek::-webkit-slider-runnable-track {
+  block-size: 100%;
+  background: transparent;
+}
+
+.tl-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 2px;
+  block-size: 100%;
+  background: transparent;
+}
+
+.tl-seek::-moz-range-track {
+  block-size: 100%;
+  background: transparent;
+}
+
+.tl-seek::-moz-range-thumb {
+  inline-size: 2px;
+  block-size: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.tl-handle {
+  position: absolute;
+  inset-block: 0;
+  inline-size: max(1.4rem, calc(var(--target-size) * 0.7));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  z-index: 3;
+}
+
+/* Each grip sits outside its edge so the two never cover each other or the loop itself. */
+.tl-handle[data-edge='start'] {
+  translate: -100%;
+}
+
+.tl-handle::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inline-size: 0.7rem;
+  background: var(--loop);
+  border-radius: 3px 0 0 3px;
+  inset-inline-end: 0;
+}
+
+.tl-handle[data-edge='end']::before {
+  inset-inline: 0 auto;
+  border-radius: 0 3px 3px 0;
+}
+
+.tl-handle::after {
+  content: '';
+  position: absolute;
+  inset-block: 30%;
+  inline-size: 2px;
+  background: var(--loop-ink);
+  inset-inline-end: calc(0.35rem - 1px);
+}
+
+.tl-handle[data-edge='end']::after {
+  inset-inline: calc(0.35rem - 1px) auto;
+}
+
+.tl-handle:focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: 1px;
+}
+
+.tl-times {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+/* Sections panel */
+
+.sec {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.75rem 1rem 1rem;
+  border-inline-start: 1px solid var(--line);
+  background: var(--floor);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* On small screens the panel slides over the lower part of the player. */
+@media (max-width: 61.99rem) {
+  .sec {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    max-block-size: 62dvh;
+    padding-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line-strong);
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+    background: var(--floor-raised);
+    box-shadow: 0 -1rem 3rem rgb(0 0 0 / 0.55);
+  }
+}
+
+.sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sec h2 {
+  font-size: var(--step-1);
+}
+
+.sec-empty {
+  color: var(--chalk-dim);
+}
+
+.sec-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sec-item {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem 0;
+  border-block-end: 1px solid var(--line);
+}
+
+.sec-item[data-active='true'] {
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--radius-m);
+  border-block-end-color: transparent;
+  background: var(--loop-soft);
+}
+
+.sec-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sec-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--target-size);
+  block-size: var(--target-size);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--chalk);
+  cursor: pointer;
+}
+
+.sec-play svg {
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+}
+
+.sec-play[aria-pressed='true'] {
+  background: var(--loop);
+  border-color: var(--loop);
+  color: var(--loop-ink);
+}
+
+.sec-name {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--target-size);
+  padding: 0.2em 0.4em;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  font-weight: 650;
+}
+
+.sec-name:hover {
+  border-color: var(--line);
+}
+
+.sec-name:focus-visible {
+  border-color: var(--chalk);
+  background: var(--floor);
+}
+
+.sec-time {
+  flex: none;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.sec-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sec-status-option {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-size);
+  padding: 0 0.7em;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sec-status-option:hover {
+  border-color: var(--line);
+}
+
+.sec-status-option:not(:has(input:checked)) .status {
+  color: var(--chalk-faint);
+}
+
+.sec-status-option:has(input:checked) {
+  border-color: var(--line-strong);
+  background: var(--floor);
+}
+
+.sec-status-option:has(input:focus-visible) {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+
+.sec-more {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.sec-note {
+  resize: vertical;
+}
+
+.sec-delete {
+  color: var(--chalk-dim);
+}
+
+.sec-clip {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  margin-block-start: auto;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.sec-link {
+  color: var(--chalk-dim);
+  text-underline-offset: 0.2em;
+}
+
+.sec-link:hover {
+  color: var(--chalk);
+}
+
+/* Shortcuts dialog */
+
+.keys {
+  inline-size: min(52rem, calc(100vw - 2 * var(--gutter)));
+}
+
+.keys-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1.25rem 2rem;
+}
+
+.keys h2 {
+  font-size: var(--step-1);
+  margin-block-end: 0.5rem;
+}
+
+.keys dl {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.keys-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.keys-row dt {
+  flex: none;
+  display: flex;
+  gap: 0.2rem;
+  min-inline-size: 5.5rem;
+}
+
+.keys-row dd {
+  margin: 0;
+  color: var(--chalk-dim);
+}
+
+.keys-note {
+  margin-block: 1.25rem 1rem;
+  color: var(--chalk-dim);
+}

@@ -1,0 +1,741 @@
+/*
+  Library screen: a contact sheet of posters pinned to the studio wall. Everything here is prefixed lib-.
+  styles.css loads after this file, so a rule that changes a shared class (btn, field, chip, dialog.sheet)
+  needs one more class than the shared rule to win.
+*/
+
+.lib {
+  min-block-size: 100dvh;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+  padding-block-end: max(2.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Header */
+
+.lib-header {
+  container: lib-header / inline-size;
+  display: grid;
+  grid-template:
+    'mark actions' auto
+    'search search' auto / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+  padding-block: max(0.9rem, env(safe-area-inset-top, 0px)) 0.75rem;
+}
+
+.lib-wordmark {
+  grid-area: mark;
+  font-size: var(--step-3);
+  font-stretch: 75%;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.lib-search {
+  grid-area: search;
+  position: relative;
+  min-inline-size: 0;
+}
+
+.lib-search svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0.7rem;
+  margin-block: auto;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  color: var(--chalk-faint);
+  pointer-events: none;
+}
+
+.lib-search .field {
+  padding-inline-start: 2.3rem;
+  background: var(--floor-raised);
+}
+
+.lib-search .field::-webkit-search-cancel-button {
+  filter: invert(1);
+  opacity: 0.6;
+}
+
+.lib-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.lib-actions .btn {
+  text-decoration: none;
+}
+
+/* On a narrow phone the three actions keep their names for screen readers and show icons only. */
+@media (max-width: 26rem) {
+  .lib-actions .btn {
+    padding: 0;
+    inline-size: var(--target-size);
+  }
+
+  .lib-actions .btn span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 44rem) {
+  .lib-header {
+    grid-template: 'mark search actions' auto / auto minmax(0, 26rem) auto;
+    justify-content: space-between;
+    gap: 1.25rem;
+  }
+
+  .lib-search {
+    inline-size: 100%;
+    justify-self: center;
+  }
+}
+
+/* Sync status bar. Always in the page so screen readers hear it change; takes no room when idle. */
+
+.lib-sync {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: var(--step--1);
+  font-weight: 550;
+}
+
+.lib-sync:not([data-kind='idle']) {
+  min-block-size: 2.5rem;
+  margin-block-end: 0.75rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.85rem;
+  border-radius: var(--radius-m);
+  background: var(--floor-raised);
+}
+
+.lib-sync-text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.lib-sync[data-kind='finished'] {
+  color: var(--you);
+}
+
+.lib-sync[data-kind='error'] {
+  background: var(--tape-soft);
+}
+
+.lib-sync > svg {
+  flex: none;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  color: var(--tape);
+}
+
+.lib-sync progress {
+  flex: 1 1 4rem;
+  max-inline-size: 12rem;
+  block-size: 0.375rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.lib-sync progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.lib-sync progress::-webkit-progress-value {
+  background: var(--chalk);
+  border-radius: 999px;
+}
+
+.lib-sync progress::-moz-progress-bar {
+  background: var(--chalk);
+  border-radius: 999px;
+}
+
+.lib-load-error {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block-end: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-m);
+  background: var(--tape-soft);
+}
+
+.lib-load-error svg {
+  flex: none;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  color: var(--tape);
+}
+
+/* Filter chips: one row that scrolls sideways and bleeds to the screen edge. */
+
+.lib-chips {
+  /* Holds the visually hidden text inside the chips, so it scrolls with them. */
+  position: relative;
+  display: flex;
+  gap: 1.5rem;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 3px var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+}
+
+.lib-chip-set {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.lib-chip-set + .lib-chip-set {
+  padding-inline-start: 1.5rem;
+  border-inline-start: 1px solid var(--line);
+}
+
+.lib-chips .chip {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.lib-chip-count {
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+/* Count and sort */
+
+.lib-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block: 0.9rem 0.75rem;
+}
+
+.lib-count {
+  font-family: var(--font-display);
+  font-stretch: 85%;
+  font-size: var(--step-1);
+  font-weight: 600;
+}
+
+.lib-sort {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--chalk-dim);
+  font-size: var(--step--1);
+}
+
+.lib-sort .field {
+  inline-size: auto;
+  padding-block: 0.25em;
+  background: transparent;
+  font-size: var(--step-0);
+}
+
+/* The wall of posters */
+
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
+  gap: 1.25rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 30rem) {
+  .lib-grid {
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  }
+}
+
+@media (min-width: 60rem) {
+  .lib-grid {
+    grid-template-columns: repeat(auto-fill, minmax(11.875rem, 1fr));
+    gap: 1.75rem 1rem;
+  }
+}
+
+.lib-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.lib-poster {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--radius-m);
+  background: var(--floor-raised);
+  overflow: hidden;
+}
+
+.lib-poster img,
+.lib-preview {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.lib-preview {
+  opacity: 0;
+}
+
+.lib-preview[data-playing] {
+  opacity: 1;
+}
+
+.lib-tile[data-removed] .lib-poster img {
+  filter: grayscale(0.85) brightness(0.7);
+}
+
+.lib-duration {
+  position: absolute;
+  inset-block-end: 0.4rem;
+  inset-inline-end: 0.4rem;
+  padding: 0.05em 0.45em;
+  border-radius: var(--radius-s);
+  background: rgb(10 6 16 / 0.78);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.lib-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-inline-size: 0;
+}
+
+.lib-tile-link {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--chalk);
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+/* The title link stretches over the whole tile, so the poster and text are one target. */
+.lib-tile-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-m);
+}
+
+.lib-tile-link:focus-visible {
+  outline: none;
+}
+
+.lib-tile-link:focus-visible::after {
+  outline: 2px solid var(--chalk);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .lib-tile:hover .lib-tile-link {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.lib-tile-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.1rem 0.6rem;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.lib-author {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib-removed {
+  font-size: var(--step--1);
+  color: var(--chalk-faint);
+  font-style: italic;
+}
+
+/* The two buttons sit on the poster corners, above the stretched link. */
+.lib-tile .lib-tile-btn {
+  position: absolute;
+  inset-block-start: 0.35rem;
+  z-index: 1;
+  border-color: transparent;
+  background: rgb(10 6 16 / 0.72);
+}
+
+.lib-tile .lib-tile-btn:not([aria-pressed='true']):hover {
+  background: rgb(10 6 16 / 0.9);
+  border-color: var(--line-strong);
+}
+
+.lib-queue {
+  inset-inline-start: 0.35rem;
+}
+
+.lib-menu-btn {
+  inset-inline-end: 0.35rem;
+}
+
+.lib-rename {
+  position: relative;
+  z-index: 1;
+}
+
+/* Tile menu: a popover tethered to its button. */
+
+.lib-menu {
+  inset: auto;
+  margin: 0.3rem 0 0;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  min-inline-size: 12rem;
+  max-inline-size: calc(100vw - 1.5rem);
+  padding: 0.35rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--floor-high);
+  color: var(--chalk);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+/* Without anchor positioning the menu becomes a sheet at the bottom of the screen. */
+@supports not (position-area: block-end) {
+  .lib-menu {
+    position: fixed;
+    inset: auto 0.75rem max(0.75rem, env(safe-area-inset-bottom, 0px));
+    margin: 0;
+    max-inline-size: none;
+  }
+}
+
+.lib-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  inline-size: 100%;
+  min-block-size: max(2.25rem, var(--target-size));
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--chalk);
+  font-weight: 550;
+  text-align: start;
+  cursor: pointer;
+}
+
+.lib-menu-item:hover {
+  background: var(--line);
+}
+
+.lib-menu-item svg {
+  flex: none;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+}
+
+.lib-menu-item .status {
+  flex: 1;
+  font-size: var(--step-0);
+}
+
+.lib-menu-group {
+  margin-block: 0.35rem;
+  padding-block: 0.35rem;
+  border-block: 1px solid var(--line-strong);
+}
+
+.lib-menu-label {
+  display: block;
+  padding: 0.15rem 0.6rem 0.25rem;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.lib-menu-delete {
+  color: var(--tape);
+}
+
+/* Empty states */
+
+.lib-empty {
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+  padding: clamp(2.5rem, 12dvh, 7rem) 0 3rem;
+  text-align: center;
+}
+
+.lib-empty h2 {
+  font-size: clamp(var(--step-2), 6vw, var(--step-3));
+  max-inline-size: 14ch;
+}
+
+.lib-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.lib-empty-actions .btn {
+  min-block-size: 2.75rem;
+  padding-inline: 1.1em;
+}
+
+/* Three empty frames waiting on the wall. */
+.lib-empty-frames {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.lib-empty-frames span {
+  inline-size: 3.25rem;
+  aspect-ratio: 9 / 16;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius-s);
+}
+
+.lib-empty-frames span:nth-child(2) {
+  inline-size: 4rem;
+  border-style: solid;
+  border-color: var(--chalk-faint);
+}
+
+/* Confirm dialog */
+
+dialog.sheet.lib-confirm {
+  inline-size: min(26rem, calc(100vw - 2 * var(--gutter)));
+}
+
+.lib-confirm-body {
+  color: var(--chalk-dim);
+}
+
+.lib-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 1.5rem;
+}
+
+/* Sources dialog */
+
+.lib-sources {
+  container: lib-sources / inline-size;
+}
+
+.lib-sources-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.lib-sources h2 {
+  font-size: var(--step-1);
+}
+
+.lib-source-list {
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+  border-block-end: 1px solid var(--line);
+}
+
+.lib-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding-block: 0.8rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.lib-source-info {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.lib-source-name {
+  font-size: var(--step-1);
+  font-weight: 600;
+}
+
+.lib-source-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.lib-source-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.lib-source-confirm p {
+  flex: 1 1 12rem;
+  color: var(--chalk-dim);
+}
+
+.lib-source-confirm strong {
+  color: var(--chalk);
+}
+
+.lib-add {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.lib-kind {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+@container lib-sources (min-width: 26rem) {
+  .lib-kind {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.lib-kind-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.lib-kind-option:has(input:checked) {
+  border-color: var(--chalk);
+  background: var(--floor-high);
+}
+
+.lib-kind-option:has(input:focus-visible) {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+
+.lib-kind-option input {
+  flex: none;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  margin: 0;
+  accent-color: var(--chalk);
+}
+
+.lib-kind-option input:focus-visible {
+  outline: none;
+}
+
+.lib-help {
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.lib-form-row {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.lib-form-row label {
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--chalk-dim);
+}
+
+.lib-form-row .field[aria-invalid='true'] {
+  border-color: var(--tape);
+}
+
+.lib-field-error,
+.lib-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: var(--step--1);
+}
+
+.lib-field-error {
+  color: var(--tape);
+}
+
+.lib-field-error svg,
+.lib-warning svg {
+  flex: none;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  margin-block-start: 0.1em;
+}
+
+.lib-warning {
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-m);
+  background: var(--loop-soft);
+}
+
+.lib-warning svg {
+  color: var(--loop);
+}
+
+.lib-add .lib-add-submit {
+  justify-self: start;
+  min-block-size: 2.75rem;
+  padding-inline: 1.2em;
+}
+
+.lib-settings {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: 1.5rem;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--line);
+}
