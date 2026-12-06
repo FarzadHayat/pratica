@@ -11,18 +11,17 @@
   /* Sampled from the active or focused clip's poster (src/lib/roomColor.ts). */
   --sample: rgb(52 71 80);
   --room: #1f262a;
-  --room: oklch(from var(--sample) 0.25 0.045 h);
   --glow: #30424a;
-  --glow: oklch(from var(--sample) 0.4 0.09 h);
 
   --chalk: #f2f0eb;
-  --ink-2: color-mix(in oklab, var(--chalk) 76%, var(--room));
-  --ink-3: color-mix(in oklab, var(--chalk) 66%, var(--room));
+  --ink-2: #d4dce0;
+  --ink-3: #b8c5cc;
   --raise: color-mix(in oklab, var(--chalk) 9%, var(--room));
   --raise-strong: color-mix(in oklab, var(--chalk) 14%, var(--room));
   --line: color-mix(in oklab, var(--chalk) 18%, var(--room));
   --line-strong: color-mix(in oklab, var(--chalk) 30%, var(--room));
-  --line-control: color-mix(in oklab, var(--chalk) 34%, var(--room));
+  /* Keep control edges visible even at the brightest point of the poster glow. */
+  --line-control: #969fa3;
 
   /* Semantic accents */
   --loop: #7de2ff;
@@ -68,6 +67,16 @@
   --target-size: 40px;
   --gutter: clamp(1rem, 2.2vw, 2rem);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --room: oklch(from var(--sample) 0.25 0.045 h);
+    --glow: oklch(from var(--sample) 0.4 0.09 h);
+    --ink-2: oklch(from var(--room) 0.86 0.025 h);
+    --ink-3: oklch(from var(--room) 0.79 0.03 h);
+    --line-control: oklch(from var(--room) 0.68 0.045 h);
+  }
 }
 
 @media (pointer: coarse) {
@@ -207,6 +216,7 @@ textarea {
 
 .btn-raised {
   background: var(--raise);
+  border-color: var(--line-control);
   color: var(--chalk);
 }
 
@@ -248,7 +258,7 @@ textarea {
   gap: 0.45rem;
   min-block-size: var(--target-size);
   padding: 0 0.85rem;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-m);
   background: transparent;
   color: var(--ink-3);
@@ -265,6 +275,7 @@ textarea {
 
 .chip[aria-pressed='true'] {
   background: var(--raise);
+  border-color: var(--line-control);
   color: var(--chalk);
 }
 
@@ -312,7 +323,7 @@ textarea {
   inline-size: 100%;
   min-block-size: var(--target-size);
   padding: 0.4em 0.8em;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-control);
   border-radius: var(--radius-m);
   background: transparent;
   color: var(--chalk);
@@ -331,7 +342,7 @@ input[type='range'].slider {
   --slider-track-size: 0.25rem;
   --slider-thumb-size: 1rem;
   --slider-fill: var(--chalk);
-  --slider-track: var(--line);
+  --slider-track: var(--line-control);
   --slider-progress: 50%;
   appearance: none;
   inline-size: 100%;

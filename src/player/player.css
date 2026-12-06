@@ -133,15 +133,14 @@
     pointer-events: auto;
     min-block-size: 44px;
     border-radius: 999px;
-    background: color-mix(in oklab, var(--room) 80%, transparent);
+    background: var(--room);
     color: var(--chalk);
-    backdrop-filter: blur(8px);
   }
 
   .pl-back-link:hover,
   .pl-phone-mirror:hover,
   .pl-panel-btn:hover {
-    background: color-mix(in oklab, var(--room) 92%, transparent);
+    background: var(--raise);
     color: var(--chalk);
   }
 
@@ -488,11 +487,14 @@
 }
 
 .cam-tools .btn {
-  background: color-mix(in oklab, var(--room) 80%, transparent);
+  background: var(--room);
   color: var(--chalk);
   border-color: transparent;
 }
 
+.cam-tools .btn:hover {
+  background: var(--raise);
+}
 /* Controls hidden (full display) bar matching Tela frame d */
 
 .pl-clean-bar {
@@ -553,18 +555,16 @@
   inline-size: 56px;
   block-size: 56px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--line-control);
   border-radius: 999px;
-  background: color-mix(in oklab, var(--room) 82%, transparent);
+  background: var(--room);
   color: var(--chalk);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chalk) 30%, transparent);
-  backdrop-filter: blur(8px);
   cursor: pointer;
   transition: background-color 120ms var(--ease-out), scale 120ms var(--ease-out);
 }
 
 .pl-restore:hover {
-  background: color-mix(in oklab, var(--room) 94%, transparent);
+  background: var(--raise);
 }
 
 .pl-restore:active {
