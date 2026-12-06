@@ -21,9 +21,9 @@ interface LibraryStore {
   removeClip: (id: string) => Promise<void>
 }
 
-const QUEUE_KEY = 'practica.pending'
+const QUEUE_KEY = 'pratica.pending'
 // Also named in public/sw.js, which falls back to this copy when the computer does not answer.
-const DATA_CACHE = 'practica-data'
+const DATA_CACHE = 'pratica-data'
 const LIBRARY_URL = '/api/library'
 const RETRY_MS = 30_000
 const FIRST_CHECK_MS = 5_000

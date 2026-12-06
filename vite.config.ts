@@ -12,7 +12,7 @@ function serviceWorkerAssets(): Plugin {
   let outDir = 'dist'
   let assets: string[] = []
   return {
-    name: 'practica-sw-assets',
+    name: 'pratica-sw-assets',
     apply: 'build',
     configResolved(config) {
       outDir = config.build.outDir

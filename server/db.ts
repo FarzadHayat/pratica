@@ -141,7 +141,7 @@ export function openStore(dataDir: string) {
     if (name.endsWith('.tmp')) rmSync(join(dirs.optimized, name), { force: true })
   }
 
-  const db = new DatabaseSync(join(dataDir, 'practica.db'))
+  const db = new DatabaseSync(join(dataDir, 'pratica.db'))
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;')
   const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
   for (let v = version; v < MIGRATIONS.length; v++) {

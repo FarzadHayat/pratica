@@ -141,7 +141,7 @@ describe('folder sources', () => {
 
   it('stays out of its own data folder', async () => {
     const folder = tempDir()
-    const dataDir = join(folder, 'practica-data')
+    const dataDir = join(folder, 'pratica-data')
     const app = start({ dataDir })
     makeVideo(join(folder, 'lateral.mp4'))
     const own = await app.call('/api/sources', 'POST', { kind: 'folder', name: 'x', location: dataDir })
@@ -268,7 +268,7 @@ describe('media', () => {
 
   it('finds media by clip id only', async () => {
     const { app } = await withFolder()
-    for (const path of ['/media/nope/video', '/media/..%2F..%2Fpractica.db/video', '/media/%2Fetc%2Fpasswd/poster.jpg', '/media/x/other']) {
+    for (const path of ['/media/nope/video', '/media/..%2F..%2Fpratica.db/video', '/media/%2Fetc%2Fpasswd/poster.jpg', '/media/x/other']) {
       expect((await app.call(path)).status).toBe(404)
     }
   })
@@ -357,8 +357,8 @@ describe('protection', () => {
   const hostOf = (app: App, host: string, path = '/api/library') => app.app.request(`http://${host}${path}`)
 
   it('only answers to known host names', async () => {
-    const app = start({ allowedHosts: ['practica.lan'] })
-    for (const host of ['localhost', 'localhost:4747', '127.0.0.1:4747', '[::1]:4747', 'pc.tail1234.ts.net', 'practica.lan:4747']) {
+    const app = start({ allowedHosts: ['pratica.lan'] })
+    for (const host of ['localhost', 'localhost:4747', '127.0.0.1:4747', '[::1]:4747', 'pc.tail1234.ts.net', 'pratica.lan:4747']) {
       expect((await hostOf(app, host)).status, host).toBe(200)
     }
     for (const host of ['evil.example', 'localhost.evil.example', 'ts.net.evil.example', '192.168.1.5:4747', 'evil.example:4747']) {
@@ -506,7 +506,7 @@ describe('web app', () => {
 
     expect((await app.call('/assets/missing.js')).status).toBe(404)
     expect((await app.call('/api/nope')).status).toBe(404)
-    for (const path of ['/..%2Fpractica.db', '/%2e%2e/%2e%2e/etc/passwd', '/assets/..%2F..%2Fpractica.db']) {
+    for (const path of ['/..%2Fpratica.db', '/%2e%2e/%2e%2e/etc/passwd', '/assets/..%2F..%2Fpratica.db']) {
       const res = await app.call(path)
       expect(await res.text(), path).not.toContain('SQLite')
       expect(res.headers.get('content-type') ?? '', path).not.toContain('octet-stream')

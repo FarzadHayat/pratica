@@ -51,7 +51,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('Not connected')
   }
   // The service worker answered from the copy kept on this device.
-  onReach(!res.headers.has('x-practica-offline'))
+  onReach(!res.headers.has('x-pratica-offline'))
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null
     throw new HttpError(body?.error ?? `Request failed (${res.status})`, res.status)

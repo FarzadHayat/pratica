@@ -4,9 +4,9 @@ import { create } from 'zustand'
 import type { Clip } from '../../shared/types'
 
 // Also named in public/sw.js, which serves the posters from it and never clears it.
-const CACHE = 'practica-clips'
-const BYTES = 'x-practica-bytes'
-const POSTER = 'x-practica-poster'
+const CACHE = 'pratica-clips'
+const BYTES = 'x-pratica-bytes'
+const POSTER = 'x-pratica-poster'
 const PROGRESS_MS = 200
 
 const videoKey = (clipId: string) => `/offline/${encodeURIComponent(clipId)}/video`

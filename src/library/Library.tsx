@@ -28,7 +28,7 @@ import { SourcesDialog } from './SourcesDialog'
 import { useSync } from './useSync'
 import './library.css'
 
-const SCROLL_KEY = 'practica.library.scroll'
+const SCROLL_KEY = 'pratica.library.scroll'
 
 function writeSession(key: string, value: string) {
   try {

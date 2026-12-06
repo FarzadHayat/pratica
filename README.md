@@ -54,7 +54,7 @@ Open the address on the phone and use the browser's Add to Home Screen or Instal
 
 ### Start on demand
 
-`practica.socket` (a systemd user unit, kept in the dotfiles) holds port 4747 and starts the server when something opens it, so opening the address on the phone is all it takes. The server stops itself after 20 minutes with no requests, unless a sync or practice copy is still running. The computer has to be on and awake.
+`pratica.socket` (a systemd user unit, kept in the dotfiles) holds port 4747 and starts the server when something opens it, so opening the address on the phone is all it takes. The server stops itself after 20 minutes with no requests, unless a sync or practice copy is still running. The computer has to be on and awake.
 
 ## Settings
 
@@ -62,12 +62,12 @@ Environment variables, all optional:
 
 | Name | Default | What it does |
 | --- | --- | --- |
-| `PRACTICA_PORT` | `4747` | Port |
-| `PRACTICA_HOST` | `127.0.0.1` | Address to listen on |
-| `PRACTICA_DATA` | `~/.local/share/practica` | Library, downloads and practice copies |
-| `PRACTICA_ALLOWED_HOSTS` | none | Extra host names allowed to reach the server |
-| `PRACTICA_IDLE_MINUTES` | 20 | When started on demand, stop after this many minutes with no requests. 0 keeps it running |
-| `PRACTICA_SHARE_URL` | none | The https address shown for phones |
+| `PRATICA_PORT` | `4747` | Port |
+| `PRATICA_HOST` | `127.0.0.1` | Address to listen on |
+| `PRATICA_DATA` | `~/.local/share/pratica` | Library, downloads and practice copies |
+| `PRATICA_ALLOWED_HOSTS` | none | Extra host names allowed to reach the server |
+| `PRATICA_IDLE_MINUTES` | 20 | When started on demand, stop after this many minutes with no requests. 0 keeps it running |
+| `PRATICA_SHARE_URL` | none | The https address shown for phones |
 
 ## Checks
 

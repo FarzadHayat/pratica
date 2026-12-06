@@ -6,10 +6,10 @@
 const BUILD = 'dev'
 const ASSETS = []
 
-const SHELL = `practica-shell-${BUILD}`
-const DATA = 'practica-data'
+const SHELL = `pratica-shell-${BUILD}`
+const DATA = 'pratica-data'
 // Written by src/lib/offline.ts. Never deleted here: it holds what the dancer chose to keep.
-const CLIPS = 'practica-clips'
+const CLIPS = 'pratica-clips'
 const KEEP = new Set([SHELL, DATA, CLIPS])
 
 // The computer being off over Tailscale can make a request hang instead of failing.
@@ -29,7 +29,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((n) => (n.startsWith('practica-') || n.startsWith('espelho-')) && !KEEP.has(n)).map((n) => caches.delete(n))))
+      .then((names) => Promise.all(names.filter((n) => (n.startsWith('pratica-') || n.startsWith('practica-') || n.startsWith('espelho-')) && !KEEP.has(n)).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()),
   )
 })
@@ -53,7 +53,7 @@ function networkFirst(event, cacheName, key, mark) {
     if (!mark) return cached
     // Tells the page this came from the device, not the computer.
     const headers = new Headers(cached.headers)
-    headers.set('x-practica-offline', '1')
+    headers.set('x-pratica-offline', '1')
     return new Response(cached.body, { status: cached.status, headers })
   }
 

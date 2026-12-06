@@ -9,7 +9,7 @@ import type { Config } from '../app.ts'
 const made: string[] = []
 
 export function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'practica-test-'))
+  const dir = mkdtempSync(join(tmpdir(), 'pratica-test-'))
   made.push(dir)
   return dir
 }
@@ -30,9 +30,9 @@ export function makeVideo(file: string, pattern: 'testsrc' | 'testsrc2' | 'smpte
 }
 
 export function testApp(config: Partial<Config> = {}) {
-  const practica = createApp({ dataDir: tempDir(), ...config })
+  const pratica = createApp({ dataDir: tempDir(), ...config })
   const call = (path: string, method = 'GET', body?: unknown, headers: Record<string, string> = {}) =>
-    practica.app.request(`http://localhost${path}`, {
+    pratica.app.request(`http://localhost${path}`, {
       method,
       body: body === undefined ? undefined : JSON.stringify(body),
       headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
@@ -40,9 +40,9 @@ export function testApp(config: Partial<Config> = {}) {
   /** Starts a sync and waits for it, and for the practice copies, to finish. */
   const syncAll = async (sourceId?: string) => {
     const res = await call('/api/sync', 'POST', { sourceId })
-    await practica.sync.finished()
-    await practica.ingest.idle()
+    await pratica.sync.finished()
+    await pratica.ingest.idle()
     return res
   }
-  return { ...practica, call, syncAll }
+  return { ...pratica, call, syncAll }
 }
