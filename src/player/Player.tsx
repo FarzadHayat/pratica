@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Clip, ClipPrefs, Section } from '../../shared/types'
 import { VIEW_KEY, neighbourClip, parseView, readSession, withKnownSource } from '../library/helpers'
-import { clipHref, libraryHref } from '../lib/route'
 import { savedVideoUrl, useSaved } from '../lib/offline'
+import { applyRoomSample, samplePosterColor } from '../lib/roomColor'
+import { clipHref, libraryHref, remoteHref } from '../lib/route'
 import { useLibrary } from '../lib/store'
 import { Dock } from './Dock'
 import { type CamMode, Engine, type EngineState } from './engine'
-import { CAM_LABELS, CAM_MODES, type PlayerActions, useKeyboard, useMediaSession, useRemote, useWakeLock } from './hooks'
+import { CAM_MODES, type PlayerActions, useKeyboard, useMediaSession, useRemote, useWakeLock } from './hooks'
 import {
   BackIcon,
-  CameraIcon,
-  FullscreenIcon,
   KeyboardIcon,
   ListIcon,
   MirrorIcon,
-  MutedIcon,
-  SoundIcon,
-  ZoomResetIcon,
+  MoreIcon,
+  PhoneIcon,
+  ShowControlsIcon,
+  StarIcon,
 } from './icons'
 import { nextSectionName } from './loop'
 import { SectionsPanel } from './SectionsPanel'
@@ -39,7 +39,7 @@ export function Player({ clipId }: { clipId: string }) {
     return (
       <main className="pl-missing">
         {loaded && <h1>{clip ? 'Not on this device' : 'That clip is not in the library'}</h1>}
-        <a className="btn" href={libraryHref}>
+        <a className="btn btn-raised" href={libraryHref}>
           Back to library
         </a>
       </main>
@@ -49,10 +49,6 @@ export function Player({ clipId }: { clipId: string }) {
   return <PlayerView clip={clip} src={src} />
 }
 
-/**
- * Where the video comes from, settled once per clip: the copy on this device as a blob URL,
- * or the server. Null until known, so the player never swaps sources mid-practice.
- */
 function useVideoSource(clip: Clip | undefined, canDecide: boolean, saved: boolean): string | null {
   const [src, setSrc] = useState<string | null>(null)
   const clipId = clip?.id
@@ -101,16 +97,19 @@ const store = (key: string, value: string) => {
   try {
     localStorage.setItem(key, value)
   } catch {
-    // Private windows may refuse; the choice just will not stick.
+    // Private windows may refuse.
   }
 }
 
 function PlayerView({ clip, src }: { clip: Clip; src: string }) {
   const patchClip = useLibrary((s) => s.patchClip)
+  const mode = useLibrary((s) => s.mode)
+  const online = useLibrary((s) => s.online)
   const rootRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const shortcutsRef = useRef<HTMLDialogElement>(null)
   const panelToggleRef = useRef<HTMLButtonElement>(null)
+  const cleanProgressRef = useRef<HTMLSpanElement>(null)
   const [engine, setEngine] = useState<Engine | null>(null)
   const [camMode, setCamMode] = useState<CamMode>(() => {
     const saved = readStored(CAM_KEY) as CamMode | null
@@ -119,9 +118,22 @@ function PlayerView({ clip, src }: { clip: Clip; src: string }) {
   const [panelOpen, setPanelOpen] = useState(
     () => readStored(PANEL_KEY) !== 'closed' && window.matchMedia('(min-width: 62rem)').matches,
   )
+  const [clean, setClean] = useState(false)
   const [focusSectionId, setFocusSectionId] = useState<string | null>(null)
 
-  // The engine reads sections when stepping between them; a ref keeps it current.
+  // Tint the room to match this clip's poster colour.
+  useEffect(() => {
+    let alive = true
+    if (clip.posterUrl) {
+      void samplePosterColor(clip.posterUrl).then((rgb) => {
+        if (alive) applyRoomSample(rgb)
+      })
+    }
+    return () => {
+      alive = false
+    }
+  }, [clip.posterUrl])
+
   const clipRef = useRef(clip)
   clipRef.current = clip
 
@@ -144,12 +156,28 @@ function PlayerView({ clip, src }: { clip: Clip; src: string }) {
     }
   }, [clip.id, patchClip])
 
-  // Remember speed, mirror and zoom per clip, and keep a saved section in step with its handles.
+  // Drive the thin loop/playback progress line in Controls-hidden mode directly from the engine.
+  useEffect(() => {
+    if (!engine || !clean) return
+    return engine.onTime((time) => {
+      const bar = cleanProgressRef.current
+      if (!bar) return
+      const { duration, range } = engine.state
+      let frac = 0
+      if (range && range.end > range.start) {
+        frac = Math.min(1, Math.max(0, (time - range.start) / (range.end - range.start)))
+      } else if (duration > 0) {
+        frac = Math.min(1, Math.max(0, time / duration))
+      }
+      bar.style.inlineSize = `${frac * 100}%`
+    })
+  }, [engine, clean])
+
+  // Persist prefs & section edits.
   useEffect(() => {
     if (!engine) return
     let timer = 0
     const save = (state: EngineState) => {
-      // Straight from the store: two saves can land before the screen has drawn the first.
       const current = useLibrary.getState().clips.find((c) => c.id === clipRef.current.id) ?? clipRef.current
       const prefs: ClipPrefs = {
         speed: state.speed,
@@ -170,7 +198,6 @@ function PlayerView({ clip, src }: { clip: Clip; src: string }) {
       })
     }
     const unsubscribe = engine.store.subscribe((state, prev) => {
-      // Repeat counts, countdowns and messages change all the time and have nothing to save.
       const same =
         state.speed === prev.speed &&
         state.mirror === prev.mirror &&
@@ -181,7 +208,6 @@ function PlayerView({ clip, src }: { clip: Clip; src: string }) {
         state.activeSectionId === prev.activeSectionId
       if (same) return
       window.clearTimeout(timer)
-      // Leaving a section: write its pending edge before the state points elsewhere.
       if (state.activeSectionId !== prev.activeSectionId) save(prev)
       timer = window.setTimeout(() => save(engine.state), 500)
     })
@@ -211,6 +237,7 @@ function PlayerView({ clip, src }: { clip: Clip; src: string }) {
     }
     void patchClip(current.id, { sections: [...current.sections, section] })
     engine.setRange(range, section.id)
+    setClean(false)
     setPanelOpen(true)
     setFocusSectionId(section.id)
   }, [engine, patchClip])
@@ -227,6 +254,8 @@ function PlayerView({ clip, src }: { clip: Clip; src: string }) {
         if (document.fullscreenElement) void document.exitFullscreen()
         else void rootRef.current?.requestFullscreen?.().catch(() => {})
       },
+      toggleClean: () => setClean((c) => !c),
+      exitClean: () => setClean(false),
       togglePanel: () =>
         setPanelOpen((open) => {
           store(PANEL_KEY, open ? 'closed' : 'open')
@@ -235,7 +264,6 @@ function PlayerView({ clip, src }: { clip: Clip; src: string }) {
       saveSection,
       showShortcuts: () => shortcutsRef.current?.showModal(),
       stepClip: (delta) => {
-        // Follow the library as the dancer left it: same filter, same order.
         const { clips, sources } = useLibrary.getState()
         const view = withKnownSource(parseView(readSession(VIEW_KEY)), sources)
         const next = neighbourClip(clips, view, clipRef.current.id, delta, new Set(Object.keys(useSaved.getState().sizes)))
@@ -247,8 +275,6 @@ function PlayerView({ clip, src }: { clip: Clip; src: string }) {
 
   const activeSectionId = useEngineValue(engine, (s) => s.activeSectionId)
   const mirror = useEngineValue(engine, (s) => s.mirror) ?? clip.prefs.mirror
-  const muted = useEngineValue(engine, (s) => s.muted) ?? false
-  const zoomed = (useEngineValue(engine, (s) => s.zoom) ?? 1) > 1
   const sectionName = clip.sections.find((s) => s.id === activeSectionId)?.name ?? null
 
   useKeyboard(engine, actions)
@@ -257,97 +283,135 @@ function PlayerView({ clip, src }: { clip: Clip; src: string }) {
   useRemote(engine, clip, sectionName, actions)
 
   const clearFocus = useCallback(() => setFocusSectionId(null), [])
-  // Closing from inside the panel removes the focused button, so focus goes back to the toggle.
   const closePanel = useCallback(() => {
     actions.togglePanel()
     panelToggleRef.current?.focus()
   }, [actions])
 
   return (
-    <div className="pl" ref={rootRef} data-panel={panelOpen}>
-      <header className="pl-top">
-        <a className="btn btn-icon btn-ghost" href={libraryHref} aria-label="Back to library">
-          <BackIcon />
-        </a>
-        <div className="pl-title">
-          <h1>{clip.title}</h1>
-          {clip.author && <p>{clip.author}</p>}
-        </div>
-        <div className="pl-tools">
-          {zoomed && (
-            <button type="button" className="btn btn-icon" aria-label="Reset zoom" onClick={() => engine?.resetView()}>
-              <ZoomResetIcon />
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn pl-tool"
-            aria-pressed={mirror}
-            aria-label="Mirror"
-            onClick={() => engine?.toggleMirror()}
-          >
-            <MirrorIcon />
-            <span>Mirror</span>
-          </button>
-          <button
-            type="button"
-            className="btn pl-tool"
-            aria-pressed={camMode !== 'off'}
-            aria-label={`${CAM_LABELS[camMode]}. Change camera view`}
-            onClick={actions.cycleCamera}
-          >
-            <CameraIcon />
-            <span>{camMode === 'off' ? 'Camera' : camMode === 'side' ? 'Beside' : 'Floating'}</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-icon"
-            aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
-            onClick={() => engine?.toggleMute()}
-          >
-            {muted ? <MutedIcon /> : <SoundIcon />}
-          </button>
-          <button
-            ref={panelToggleRef}
-            type="button"
-            className="btn btn-icon"
-            aria-label="Sections and notes"
-            aria-pressed={panelOpen}
-            onClick={actions.togglePanel}
-          >
-            <ListIcon />
-          </button>
-          <button type="button" className="btn btn-icon pl-keys" aria-label="Keyboard shortcuts" onClick={actions.showShortcuts}>
-            <KeyboardIcon />
-          </button>
-          {document.fullscreenEnabled && (
-            <button type="button" className="btn btn-icon" aria-label="Full screen" onClick={actions.toggleFullscreen}>
-              <FullscreenIcon />
-            </button>
-          )}
-        </div>
-      </header>
+    <div className="pl" ref={rootRef} data-panel={panelOpen && !clean} data-clean={clean || undefined}>
+      {/* Desktop quiet corner chrome matching Tela frame b */}
+      {!clean && (
+        <header className="pl-top">
+          <div className="pl-top-left">
+            <a className="btn pl-back-link" href={libraryHref} aria-label="Back to library">
+              <BackIcon />
+              <span>Library</span>
+            </a>
+            <div className="pl-title">
+              <h1>{clip.title}</h1>
+              {clip.author && <p>{clip.author}</p>}
+            </div>
+          </div>
 
-      <Stage clip={clip} src={src} engine={engine} videoRef={videoRef} camMode={camMode} />
+          <div className="pl-top-right">
+            <button
+              type="button"
+              className="btn pl-desk-only"
+              aria-pressed={clip.queued}
+              onClick={() => void patchClip(clip.id, { queued: !clip.queued })}
+            >
+              <StarIcon on={clip.queued} />
+              <span>Practise next</span>
+            </button>
+            {mode === 'server' && online && (
+              <a className="btn pl-desk-only" href={remoteHref}>
+                <PhoneIcon />
+                <span>Phone remote</span>
+              </a>
+            )}
+            <button
+              type="button"
+              className="btn pl-phone-mirror"
+              aria-pressed={mirror}
+              aria-label="Mirror"
+              onClick={() => engine?.toggleMirror()}
+            >
+              <MirrorIcon />
+              <span>Mirror</span>
+            </button>
+            <button
+              ref={panelToggleRef}
+              type="button"
+              className="btn pl-panel-btn"
+              aria-label="Sections and notes"
+              aria-pressed={panelOpen}
+              onClick={actions.togglePanel}
+            >
+              <span className="pl-desk-icon">
+                <ListIcon />
+              </span>
+              <span className="pl-phone-icon">
+                <MoreIcon />
+              </span>
+              <span className="pl-desk-label">Sections</span>
+            </button>
+            <button
+              type="button"
+              className="btn pl-desk-only"
+              aria-label="Keyboard shortcuts"
+              onClick={actions.showShortcuts}
+            >
+              <KeyboardIcon />
+              <span>Shortcuts</span>
+            </button>
+          </div>
+        </header>
+      )}
 
-      {engine && panelOpen && (
+      <Stage clip={clip} src={src} engine={engine} videoRef={videoRef} camMode={camMode} clean={clean} />
+
+      {engine && panelOpen && !clean && (
         <SectionsPanel
           clip={clip}
           engine={engine}
+          camMode={camMode}
+          onCycleCamera={actions.cycleCamera}
+          onSaveSection={saveSection}
           focusSectionId={focusSectionId}
           onFocused={clearFocus}
           onClose={closePanel}
         />
       )}
 
-      {engine && <Dock engine={engine} sections={clip.sections} onSaveSection={saveSection} />}
+      {engine && !clean && (
+        <Dock
+          engine={engine}
+          sections={clip.sections}
+          camMode={camMode}
+          onCycleCamera={actions.cycleCamera}
+          onSaveSection={saveSection}
+          onToggleClean={actions.toggleClean}
+          onToggleFullscreen={actions.toggleFullscreen}
+        />
+      )}
+
+      {/* Controls hidden (full display) overlay matching Tela frame d */}
+      {clean && (
+        <div className="pl-clean-bar">
+          <div className="pl-clean-status" aria-hidden="true">
+            {mirror && <MirrorIcon />}
+            <span className="pl-clean-track">
+              <span ref={cleanProgressRef} className="pl-clean-fill" />
+            </span>
+          </div>
+          <button
+            type="button"
+            className="pl-restore"
+            aria-label="Show controls"
+            title="Show controls (H)"
+            onClick={actions.exitClean}
+          >
+            <ShowControlsIcon />
+          </button>
+        </div>
+      )}
 
       <ShortcutsDialog ref={shortcutsRef} />
     </div>
   )
 }
 
-/** Like useEngine, but tolerates the moment before the engine exists. */
 function useEngineValue<T>(engine: Engine | null, selector: (state: EngineState) => T): T | undefined {
   const [value, setValue] = useState<T | undefined>(() => (engine ? selector(engine.state) : undefined))
   const selectorRef = useRef(selector)

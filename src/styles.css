@@ -1,55 +1,72 @@
 /*
-  Prática design system.
-  The room: a dance studio at night. Plum-dark marley floor, chalk text, and
-  spike tape (the coloured tape dancers stick on the floor to mark positions)
-  as the only bright thing. Coral tape = you act here. Yellow tape = the loop.
-  Teal = you, the webcam.
+  Prática Tela design system.
+  The clip owns the screen; the room around it takes a deep, quiet version of the clip's own colour.
+  Everything else stays chalk on room, with ice-cyan (#7DE2FF) reserved for loops and drilling.
 */
-@import '@fontsource-variable/bricolage-grotesque/wdth.css';
-@import '@fontsource-variable/instrument-sans';
+@import '@fontsource-variable/schibsted-grotesk';
 
 :root {
   color-scheme: dark;
 
-  --floor: #1b1722;
-  --floor-raised: #262030;
-  --floor-high: #332b40;
-  --line: #40364f;
-  --line-strong: #5d5170;
-  /* Outlines of things you type in or drag: needs 3:1 against the floor. */
-  --line-control: #776b8e;
-  --stage: #000;
+  /* Sampled from the active or focused clip's poster (src/lib/roomColor.ts). */
+  --sample: rgb(52 71 80);
+  --room: #1f262a;
+  --room: oklch(from var(--sample) 0.25 0.045 h);
+  --glow: #30424a;
+  --glow: oklch(from var(--sample) 0.4 0.09 h);
 
-  --chalk: #f4eee6;
-  --chalk-dim: #b3a8c0;
-  --chalk-faint: #9085a4;
+  --chalk: #f2f0eb;
+  --ink-2: color-mix(in oklab, var(--chalk) 76%, var(--room));
+  --ink-3: color-mix(in oklab, var(--chalk) 66%, var(--room));
+  --raise: color-mix(in oklab, var(--chalk) 9%, var(--room));
+  --raise-strong: color-mix(in oklab, var(--chalk) 14%, var(--room));
+  --line: color-mix(in oklab, var(--chalk) 18%, var(--room));
+  --line-strong: color-mix(in oklab, var(--chalk) 30%, var(--room));
+  --line-control: color-mix(in oklab, var(--chalk) 34%, var(--room));
 
-  --tape: #ff5d73;
-  --tape-ink: #2a0a10;
-  --tape-soft: color-mix(in oklab, var(--tape) 22%, var(--floor));
-  --loop: #ffcf3f;
-  --loop-ink: #2b2000;
-  --loop-soft: color-mix(in oklab, var(--loop) 20%, var(--floor));
-  --you: #46d9c0;
-  --you-ink: #05211c;
-  --you-soft: color-mix(in oklab, var(--you) 18%, var(--floor));
+  /* Semantic accents */
+  --loop: #7de2ff;
+  --loop-ink: #07222b;
+  --loop-soft: color-mix(in oklab, var(--loop) 16%, var(--room));
+  --danger: #ff7b8a;
+  --danger-soft: color-mix(in oklab, var(--danger) 18%, var(--room));
 
-  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-body: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
+  /* Aliases kept for shared dialogs, remote, and secondary surfaces */
+  --floor: var(--room);
+  --floor-raised: var(--raise);
+  --floor-high: var(--raise-strong);
+  --stage: var(--room);
+  --chalk-dim: var(--ink-2);
+  --chalk-faint: var(--ink-3);
+  --tape: var(--chalk);
+  --tape-ink: var(--room);
+  --tape-soft: var(--danger-soft);
+  --you: var(--loop);
+  --you-ink: var(--loop-ink);
+  --you-soft: var(--loop-soft);
 
-  --step--1: 0.8125rem;
-  --step-0: 0.9375rem;
-  --step-1: 1.125rem;
-  --step-2: 1.5rem;
-  --step-3: 2.25rem;
-  --step-4: 3.5rem;
+  --font-display: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif;
+  --font-body: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif;
+
+  --t1: 0.75rem;
+  --t2: 0.875rem;
+  --t3: 1rem;
+  --t4: 1.25rem;
+  --t5: 1.75rem;
+
+  --step--1: var(--t2);
+  --step-0: var(--t2);
+  --step-1: var(--t3);
+  --step-2: var(--t4);
+  --step-3: var(--t5);
+  --step-4: 2.5rem;
 
   --radius-s: 6px;
-  --radius-m: 10px;
-  --radius-l: 18px;
+  --radius-m: 8px;
+  --radius-l: 12px;
 
-  --target-size: 32px;
-  --gutter: clamp(0.75rem, 2.5vw, 1.5rem);
+  --target-size: 40px;
+  --gutter: clamp(1rem, 2.2vw, 2rem);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -66,20 +83,22 @@
 }
 
 html {
-  background: var(--floor);
+  background: var(--room);
   color: var(--chalk);
   font-family: var(--font-body);
   font-size: 100%;
-  line-height: 1.45;
+  line-height: 1.4;
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
   scrollbar-color: var(--line-strong) transparent;
+  transition: background-color 280ms var(--ease-out);
 }
 
 body {
   margin: 0;
   min-block-size: 100dvh;
   overflow-wrap: break-word;
-  font-size: var(--step-0);
+  font-size: var(--t2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -87,10 +106,9 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-stretch: 85%;
-  font-weight: 650;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
   margin: 0;
   text-wrap: balance;
 }
@@ -136,41 +154,44 @@ textarea {
   white-space: nowrap;
 }
 
-/* Buttons. Quiet by default; .btn-tape is the one loud action per view. */
+/* Buttons. Quiet by default in Tela; filled chalk marks solid actions and active toggles. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45em;
+  gap: 0.5rem;
   min-block-size: var(--target-size);
   min-inline-size: var(--target-size);
-  padding: 0.35em 0.85em;
-  border: 1px solid var(--line);
+  padding: 0 0.9rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-m);
-  background: var(--floor-raised);
-  color: var(--chalk);
-  font-weight: 550;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
+  text-decoration: none;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
   transition:
     background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out),
     border-color 120ms var(--ease-out),
     scale 120ms var(--ease-out);
 }
 
 .btn:hover {
-  background: var(--floor-high);
-  border-color: var(--line-strong);
+  background: var(--raise);
+  color: var(--chalk);
 }
 
 .btn:active {
-  scale: 0.96;
+  scale: 0.97;
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: not-allowed;
 }
 
@@ -184,73 +205,87 @@ textarea {
   border-color: transparent;
 }
 
+.btn-raised {
+  background: var(--raise);
+  color: var(--chalk);
+}
+
+.btn-raised:hover {
+  background: var(--raise-strong);
+}
+
 .btn-tape {
-  background: var(--tape);
-  border-color: var(--tape);
-  color: var(--tape-ink);
+  background: var(--chalk);
+  border-color: var(--chalk);
+  color: var(--room);
+  font-weight: 600;
 }
 
 .btn-tape:hover {
-  background: color-mix(in oklab, var(--tape) 88%, white);
-  border-color: transparent;
+  background: color-mix(in oklab, var(--chalk) 90%, white);
+  color: var(--room);
 }
 
-/* A toggle that is on. Never colour alone: pair with aria-pressed and a label or icon change. */
+/* Active toggle: solid chalk plate. */
 .btn[aria-pressed='true'] {
   background: var(--chalk);
   border-color: var(--chalk);
-  color: var(--floor);
+  color: var(--room);
+  font-weight: 600;
 }
 
 .btn svg {
-  inline-size: 1.25em;
-  block-size: 1.25em;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
   flex: none;
 }
 
-/* Chips: filters in the library. */
+/* Filter chips */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
+  justify-content: center;
+  gap: 0.45rem;
   min-block-size: var(--target-size);
-  padding: 0.2em 0.9em;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: var(--radius-m);
   background: transparent;
-  color: var(--chalk-dim);
-  font-weight: 550;
+  color: var(--ink-3);
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
 }
 
 .chip:hover {
   color: var(--chalk);
-  border-color: var(--line-strong);
+  background: color-mix(in oklab, var(--chalk) 6%, var(--room));
 }
 
 .chip[aria-pressed='true'] {
-  background: var(--chalk);
-  border-color: var(--chalk);
-  color: var(--floor);
+  background: var(--raise);
+  color: var(--chalk);
 }
 
-/* Practice status, shown as a shape plus a word so it never relies on colour. */
+/* Practice status: icon + word, never colour alone. */
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
-  font-size: var(--step--1);
-  font-weight: 600;
-  color: var(--chalk-dim);
+  gap: 0.45rem;
+  font-size: var(--t2);
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .status::before {
   content: '';
-  inline-size: 0.6em;
-  block-size: 0.6em;
+  inline-size: 0.75em;
+  block-size: 0.75em;
   border-radius: 50%;
-  border: 2px solid currentColor;
+  border: 1.75px dashed currentColor;
+  flex: none;
 }
 
 .status[data-status='drilling'] {
@@ -258,42 +293,45 @@ textarea {
 }
 
 .status[data-status='drilling']::before {
+  border-style: solid;
   background: linear-gradient(90deg, currentColor 50%, transparent 50%);
 }
 
 .status[data-status='got-it'] {
-  color: var(--you);
+  color: var(--chalk);
+  font-weight: 600;
 }
 
 .status[data-status='got-it']::before {
+  border-style: solid;
   background: currentColor;
 }
 
-/* Text fields. */
+/* Text fields */
 .field {
   inline-size: 100%;
   min-block-size: var(--target-size);
-  padding: 0.4em 0.7em;
-  border: 1px solid var(--line-control);
+  padding: 0.4em 0.8em;
+  border: 1px solid var(--line);
   border-radius: var(--radius-m);
-  background: var(--floor);
+  background: transparent;
   color: var(--chalk);
 }
 
 .field::placeholder {
-  color: var(--chalk-faint);
+  color: var(--ink-3);
 }
 
 .field:focus-visible {
   border-color: var(--chalk);
 }
 
-/* Range sliders. WebKit and Firefox rules stay separate on purpose. */
+/* Range sliders */
 input[type='range'].slider {
-  --slider-track-size: 0.375rem;
-  --slider-thumb-size: 1.25rem;
+  --slider-track-size: 0.25rem;
+  --slider-thumb-size: 1rem;
   --slider-fill: var(--chalk);
-  --slider-track: var(--line-control);
+  --slider-track: var(--line);
   --slider-progress: 50%;
   appearance: none;
   inline-size: 100%;
@@ -351,14 +389,14 @@ input[type='range'].slider:focus-visible {
   outline-offset: 4px;
 }
 
-/* Dialogs. Native <dialog> opened with showModal(). */
+/* Dialogs */
 dialog.sheet {
   inline-size: min(34rem, calc(100vw - 2 * var(--gutter)));
   max-block-size: calc(100dvh - 2 * var(--gutter));
   padding: 1.5rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
-  background: var(--floor-raised);
+  background: color-mix(in oklab, var(--chalk) 8%, var(--room));
   color: var(--chalk);
 }
 
@@ -367,13 +405,13 @@ dialog.sheet:modal {
 }
 
 dialog.sheet::backdrop {
-  background: rgb(10 6 16 / 0.7);
+  background: rgb(8 10 12 / 0.72);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
 dialog.sheet h1 {
-  font-size: var(--step-2);
+  font-size: var(--t4);
   margin-block-end: 1rem;
 }
 
@@ -384,9 +422,9 @@ kbd {
   border: 1px solid var(--line-strong);
   border-block-end-width: 2px;
   border-radius: var(--radius-s);
-  background: var(--floor);
+  background: var(--room);
   font-family: var(--font-body);
-  font-size: var(--step--1);
+  font-size: var(--t1);
   font-weight: 600;
   text-align: center;
 }

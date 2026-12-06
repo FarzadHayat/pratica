@@ -11,8 +11,8 @@ interface Props {
 }
 
 /**
- * The clip laid out like a strip of floor: saved sections are pieces of tape stuck
- * above it, the loop being drilled is the yellow stretch, and the playhead runs along it.
+ * Tela timeline: section labels float cleanly above the rail, played progress tints the track,
+ * saved sections appear as bands, and the active loop glows thicker in #7DE2FF.
  */
 export function Timeline({ engine, sections }: Props) {
   const duration = useEngine(engine, (s) => s.duration)
@@ -25,13 +25,12 @@ export function Timeline({ engine, sections }: Props) {
   const nowRef = useRef<HTMLSpanElement>(null)
   const scrubbing = useRef(false)
 
-  // The playhead moves every frame, so it is written straight to the DOM.
   useEffect(
     () =>
       engine.onTime((time) => {
         const fraction = duration > 0 ? time / duration : 0
         rootRef.current?.style.setProperty('--at', String(fraction))
-        if (nowRef.current) nowRef.current.textContent = formatTime(time, true)
+        if (nowRef.current) nowRef.current.textContent = formatTime(time)
         const seek = seekRef.current
         if (seek && !scrubbing.current) {
           seek.value = String(time)
@@ -42,31 +41,64 @@ export function Timeline({ engine, sections }: Props) {
   )
 
   const pct = (time: number) => `${duration > 0 ? (time / duration) * 100 : 0}%`
+  const ordered = sortedSections(sections)
+  const activeSection = ordered.find((s) => s.id === activeId) ?? null
 
   return (
     <div className="tl" ref={rootRef}>
-      <div className="tl-tapes">
-        {sortedSections(sections).map((section) => (
-          <button
-            key={section.id}
-            type="button"
-            className="tl-tape"
-            data-status={section.status}
-            aria-pressed={section.id === activeId}
-            style={{ insetInlineStart: pct(section.start), inlineSize: pct(section.end - section.start) }}
-            title={section.name}
-            onClick={() => engine.activateSection(section)}
-          >
-            <span>{section.name}</span>
-            {section.status !== 'new' && (
-              <span className="visually-hidden">, {section.status === 'drilling' ? 'drilling' : 'got it'}</span>
-            )}
-          </button>
-        ))}
+      {/* Phone compact section/time strip matching Tela frame c */}
+      <div className="tl-phone-meta">
+        {activeSection ? (
+          <>
+            <span className="tl-phone-name">{activeSection.name}</span>
+            <span className="tl-phone-range">
+              {formatTime(activeSection.start)} to {formatTime(activeSection.end)}
+            </span>
+          </>
+        ) : range ? (
+          <span className="tl-phone-name">
+            Loop {formatTime(range.start)} to {formatTime(range.end)}
+          </span>
+        ) : null}
+        <span className="tl-phone-time">
+          <span ref={nowRef}>0:00</span> / {formatTime(duration)}
+        </span>
       </div>
 
+      {/* Desktop section labels above the rail */}
+      {ordered.length > 0 && (
+        <div className="tl-tapes">
+          {ordered.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              className="tl-tape"
+              data-status={section.status}
+              aria-pressed={section.id === activeId}
+              style={{ insetInlineStart: pct(section.start), inlineSize: pct(section.end - section.start) }}
+              title={section.name}
+              onClick={() => engine.activateSection(section)}
+            >
+              <span>{section.name}</span>
+              {section.status !== 'new' && (
+                <span className="visually-hidden">, {section.status === 'drilling' ? 'drilling' : 'got it'}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="tl-track">
-        <div className="tl-rail" />
+        <div className="tl-rail">
+          <div className="tl-played" />
+          {ordered.map((section) => (
+            <div
+              key={section.id}
+              className="tl-sec-band"
+              style={{ insetInlineStart: pct(section.start), inlineSize: pct(section.end - section.start) }}
+            />
+          ))}
+        </div>
         {range && (
           <div
             className="tl-loop"
@@ -102,11 +134,6 @@ export function Timeline({ engine, sections }: Props) {
           </>
         )}
       </div>
-
-      <div className="tl-times">
-        <span ref={nowRef}>0:00.0</span>
-        <span>{formatTime(duration, true)}</span>
-      </div>
     </div>
   )
 }
@@ -118,10 +145,7 @@ interface HandleProps {
   left: string
 }
 
-/** One end of the loop. Drag it, or focus it and use the arrow keys. */
 function Handle({ engine, edge, time, left }: HandleProps) {
-  // The grip is drawn beside the edge, so the finger lands a little off it. Keeping that
-  // distance for the whole drag stops the edge jumping to the finger.
   const grab = useRef(0)
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {

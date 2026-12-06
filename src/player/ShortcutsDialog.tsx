@@ -32,6 +32,7 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
       [['C'], 'Camera off, beside, floating'],
       [['Z'], 'Reset zoom'],
       [['T'], 'Sections and notes'],
+      [['H'], 'Hide or show controls'],
       [['F'], 'Full screen'],
     ],
   },

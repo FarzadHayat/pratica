@@ -5,7 +5,7 @@ import { clipHref } from '../lib/route'
 import { useSaved } from '../lib/offline'
 import { useLibrary } from '../lib/store'
 import { STATUSES, STATUS_LABEL } from './helpers'
-import { CheckIcon, MoreIcon, NextIcon, PencilIcon, SavedIcon, TrashIcon } from './icons'
+import { CheckIcon, MoreIcon, NextIcon, PencilIcon, SavedIcon, StatusGlyph, TrashIcon } from './icons'
 
 const PREVIEW_DELAY_MS = 400
 
@@ -19,9 +19,10 @@ function previewsAllowed(): boolean {
 interface Props {
   clip: Clip
   onDelete: (clip: Clip) => void
+  onFocusPoster?: (posterUrl: string) => void
 }
 
-export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
+export const ClipTile = memo(function ClipTile({ clip, onDelete, onFocusPoster }: Props) {
   const patchClip = useLibrary((s) => s.patchClip)
   const mode = useLibrary((s) => s.mode)
   const online = useLibrary((s) => s.online)
@@ -61,13 +62,11 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
   }
 
   const finishRename = (title: string | null) => {
-    // Enter and Escape are followed by a blur as the field goes away. Only the first call counts.
     if (!renamingRef.current) return
     renamingRef.current = false
     setRenaming(false)
     const next = title?.trim()
     if (next && next !== clip.title) void patchClip(clip.id, { title: next })
-    // Wait for the title link to come back before handing focus on.
     requestAnimationFrame(() => menuButtonRef.current?.focus())
   }
 
@@ -76,12 +75,15 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
     finishRename(new FormData(event.currentTarget).get('title') as string)
   }
 
+  const sectionCount = clip.sections.length
+
   return (
     <li
       className="lib-tile"
       data-removed={clip.removed || undefined}
       data-unavailable={unavailable || undefined}
       onPointerEnter={(event) => {
+        if (clip.posterUrl) onFocusPoster?.(clip.posterUrl)
         if (event.pointerType === 'mouse') armPreview()
       }}
       onPointerLeave={stopPreview}
@@ -103,16 +105,40 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
             onPlaying={() => setPreviewPlaying(true)}
           />
         )}
-        {!standalone && saved && (
-          <span className="lib-saved">
-            <SavedIcon />
-            <span className="visually-hidden">On this device</span>
+
+        <div className="lib-marks">
+          <span className="tela-tag" data-status={clip.status}>
+            <StatusGlyph status={clip.status} />
+            {STATUS_LABEL[clip.status]}
           </span>
-        )}
-        <span className="lib-duration">
-          <span className="visually-hidden">Length </span>
-          {formatTime(clip.duration)}
-        </span>
+          <div className="lib-flags">
+            {!standalone && saved && (
+              <span className="tela-tag tela-flag lib-saved" title="On this device">
+                <SavedIcon />
+                <span className="visually-hidden">On this device</span>
+              </span>
+            )}
+            <button
+              type="button"
+              className="tela-tag tela-flag lib-queue"
+              aria-pressed={clip.queued}
+              aria-label={`Practise next: ${clip.title}`}
+              title={clip.queued ? 'Remove from Practise next' : 'Add to Practise next'}
+              onClick={() => void patchClip(clip.id, { queued: !clip.queued })}
+            >
+              <NextIcon on={clip.queued} />
+            </button>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="tela-tag tela-flag lib-menu-btn"
+              popoverTarget={menuId}
+              aria-label={`More for ${clip.title}`}
+            >
+              <MoreIcon />
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="lib-tile-text">
@@ -143,6 +169,7 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
             className="lib-tile-link"
             href={clipHref(clip.id)}
             onFocus={(event) => {
+              if (clip.posterUrl) onFocusPoster?.(clip.posterUrl)
               if (event.currentTarget.matches(':focus-visible')) armPreview()
             }}
             onBlur={stopPreview}
@@ -152,33 +179,19 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
         )}
         <div className="lib-tile-meta">
           <span className="lib-author">{clip.author}</span>
-          <span className="status" data-status={clip.status}>
-            {STATUS_LABEL[clip.status]}
+          {sectionCount > 0 && (
+            <span className="lib-sections-count">
+              {sectionCount} {sectionCount === 1 ? 'section' : 'sections'}
+            </span>
+          )}
+          <span className="lib-duration">
+            <span className="visually-hidden">Length </span>
+            {formatTime(clip.duration)}
           </span>
         </div>
         {clip.removed && <span className="lib-removed">No longer in your sources</span>}
         {unavailable && <span className="lib-removed">Not on this device</span>}
       </div>
-
-      <button
-        type="button"
-        className="btn btn-icon lib-tile-btn lib-queue"
-        aria-pressed={clip.queued}
-        aria-label={`Practise next: ${clip.title}`}
-        onClick={() => void patchClip(clip.id, { queued: !clip.queued })}
-      >
-        <NextIcon on={clip.queued} />
-      </button>
-
-      <button
-        ref={menuButtonRef}
-        type="button"
-        className="btn btn-icon lib-tile-btn lib-menu-btn"
-        popoverTarget={menuId}
-        aria-label={`More for ${clip.title}`}
-      >
-        <MoreIcon />
-      </button>
 
       <div
         ref={menuRef}
@@ -225,7 +238,7 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
                 </button>
               ))}
             </div>
-            {online && (
+            {(standalone || online) && (
               <button
                 type="button"
                 className="lib-menu-item lib-menu-delete"

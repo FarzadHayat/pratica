@@ -1,23 +1,35 @@
-/* Player screen. Everything here is prefixed pl-, tl-, sec-, cam- or keys-. */
+/* Tela player screen. Everything here is prefixed pl-, tl-, sec-, cam- or keys-. */
 
 .pl {
+  position: relative;
   display: grid;
   grid-template:
-    'top' auto
     'stage' minmax(0, 1fr)
     'dock' auto / minmax(0, 1fr);
   block-size: 100dvh;
-  background: var(--floor);
+  background: var(--room);
   overflow: hidden;
+  transition: background-color 280ms var(--ease-out);
 }
 
 @media (min-width: 62rem) {
+  .pl {
+    grid-template:
+      'top' auto
+      'stage' minmax(0, 1fr)
+      'dock' auto / minmax(0, 1fr);
+  }
+
   .pl[data-panel='true'] {
     grid-template:
-      'top top' auto
+      'top panel' auto
       'stage panel' minmax(0, 1fr)
       'dock panel' auto / minmax(0, 1fr) 21rem;
   }
+}
+
+.pl[data-clean='true'] {
+  grid-template: 'stage' minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 .pl-missing {
@@ -27,77 +39,147 @@
   gap: 1.25rem;
   min-block-size: 100dvh;
   padding: var(--gutter);
+  background: var(--room);
   text-align: center;
 }
 
 .pl-missing h1 {
-  font-size: var(--step-2);
+  font-size: var(--t4);
 }
 
-/* Top bar */
+/* Top chrome: quiet corner header on desktop, floating translucent pills on phone */
 
 .pl-top {
   grid-area: top;
   display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.5rem 0.25rem;
+}
+
+.pl-top-left {
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem max(0.5rem, env(safe-area-inset-right, 0px)) 0.4rem max(0.5rem, env(safe-area-inset-left, 0px));
-  padding-block-start: max(0.4rem, env(safe-area-inset-top, 0px));
+  gap: 0.75rem;
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.pl-back-link {
+  padding-inline: 0.5rem 0.85rem;
 }
 
 .pl-title {
-  flex: 1;
   min-inline-size: 0;
+  flex: 1;
 }
 
 .pl-title h1 {
-  font-size: var(--step-1);
+  font-size: var(--t4);
+  font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.2;
 }
 
 .pl-title p {
-  font-size: var(--step--1);
-  color: var(--chalk-dim);
+  font-size: var(--t2);
+  color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.pl-tools {
+.pl-top-right {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
+  flex: none;
 }
 
-@media (max-width: 47.99rem) {
-  .pl-tools .pl-tool {
-    padding: 0;
-    inline-size: var(--target-size);
-  }
-
-  .pl-tools .pl-tool span,
-  .pl-tools .pl-keys {
-    display: none;
-  }
+.pl-phone-mirror,
+.pl-phone-icon {
+  display: none;
 }
 
-/* Narrow phones: the title gets its own row instead of a few letters beside the buttons. */
-@media (max-width: 26rem) {
+.pl-desk-icon {
+  display: inline-flex;
+}
+
+@media (max-width: 61.99rem) {
   .pl-top {
-    flex-wrap: wrap;
-    row-gap: 0.25rem;
+    position: absolute;
+    inset-block-start: calc(max(0.5rem, env(safe-area-inset-top, 0px)) + 0.5rem);
+    inset-inline: calc(max(0.75rem, env(safe-area-inset-left, 0px)) + 0.5rem)
+      calc(max(0.75rem, env(safe-area-inset-right, 0px)) + 0.5rem);
+    padding: 0;
+    z-index: 6;
+    pointer-events: none;
   }
 
-  .pl-title {
-    order: 3;
-    flex: 1 0 100%;
+  .pl-top-left {
+    flex: none;
   }
 
-  .pl-tools {
-    margin-inline-start: auto;
+  .pl-top-right {
+    gap: 0.5rem;
+  }
+
+  .pl-back-link,
+  .pl-phone-mirror,
+  .pl-panel-btn {
+    pointer-events: auto;
+    min-block-size: 44px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--room) 80%, transparent);
+    color: var(--chalk);
+    backdrop-filter: blur(8px);
+  }
+
+  .pl-back-link:hover,
+  .pl-phone-mirror:hover,
+  .pl-panel-btn:hover {
+    background: color-mix(in oklab, var(--room) 92%, transparent);
+    color: var(--chalk);
+  }
+
+  .pl-back-link,
+  .pl-panel-btn {
+    inline-size: 44px;
+    padding: 0;
+  }
+
+  .pl-back-link span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .pl-phone-mirror {
+    display: inline-flex;
+    padding: 0 1rem 0 0.75rem;
+    font-size: var(--t3);
+  }
+
+  .pl-phone-mirror[aria-pressed='true'] {
+    background: var(--chalk);
+    color: var(--room);
+  }
+
+  .pl-phone-icon {
+    display: inline-flex;
+  }
+
+  .pl-title,
+  .pl-desk-only,
+  .pl-desk-icon,
+  .pl-desk-label {
+    display: none;
   }
 }
 
@@ -107,10 +189,24 @@
   grid-area: stage;
   position: relative;
   display: flex;
-  gap: 3px;
+  align-items: stretch;
+  justify-content: center;
+  gap: 1.25rem;
   min-block-size: 0;
-  background: var(--stage);
+  padding: max(0.5rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) 0
+    max(0.75rem, env(safe-area-inset-left, 0px));
+  background: var(--room);
   overflow: hidden;
+}
+
+@media (min-width: 62rem) {
+  .pl-stage {
+    padding: 0.5rem 1.5rem 0.75rem;
+  }
+}
+
+.pl-stage[data-clean='true'] {
+  padding: 0;
 }
 
 .pl-view {
@@ -118,8 +214,13 @@
   flex: 1 1 0;
   min-inline-size: 0;
   min-block-size: 0;
+  border-radius: var(--radius-m);
   overflow: hidden;
   container: view / size;
+}
+
+.pl-stage[data-clean='true'] .pl-view-clip {
+  border-radius: 0;
 }
 
 .pl-touch {
@@ -154,7 +255,7 @@
   transform: scaleX(-1);
 }
 
-/* Readouts over the picture, sized to be read from across the room. */
+/* Subtle Tela HUD plates over the frame */
 
 .pl-hud {
   position: absolute;
@@ -166,90 +267,96 @@
 
 .pl-hud-corner {
   position: absolute;
-  inset-block-start: clamp(0.5rem, 3cqmin, 1.5rem);
+  inset-block-start: 0.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
 }
 
 .pl-hud-start {
-  inset-inline-start: clamp(0.5rem, 3cqmin, 1.5rem);
+  inset-inline-start: 0.5rem;
   align-items: flex-start;
 }
 
 .pl-hud-end {
-  inset-inline-end: clamp(0.5rem, 3cqmin, 1.5rem);
+  inset-inline-end: 0.5rem;
   align-items: flex-end;
 }
 
-/* A badge is a torn-off piece of tape. */
 .pl-badge {
-  padding: 0.15em 0.7em;
-  background: var(--tape);
-  color: var(--tape-ink);
-  font-family: var(--font-display);
-  font-stretch: 85%;
-  font-weight: 700;
-  font-size: clamp(0.9rem, 4.5cqmin, 2rem);
-  line-height: 1.25;
-  rotate: -1.5deg;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 0.25em) 50%, 100% 100%, 0 100%, 0.25em 50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  block-size: 2rem;
+  padding: 0 0.75rem 0 0.55rem;
+  border-radius: var(--radius-s);
+  background: color-mix(in oklab, var(--room) 88%, transparent);
+  color: var(--chalk);
+  font-size: var(--t2);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.pl-badge-big {
-  background: var(--chalk);
-  color: var(--floor);
-  font-size: clamp(1.25rem, 8cqmin, 3.75rem);
-  rotate: 1deg;
+.pl-badge svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
 }
 
 .pl-badge-loop {
-  background: var(--loop);
-  color: var(--loop-ink);
-  rotate: -1deg;
+  color: var(--loop);
+  padding-inline: 0.65rem;
 }
 
 .pl-badge-you {
   position: absolute;
-  inset-block-start: clamp(0.5rem, 3cqmin, 1.5rem);
-  inset-inline-end: clamp(0.5rem, 3cqmin, 1.5rem);
-  background: var(--you);
-  color: var(--you-ink);
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  background: color-mix(in oklab, var(--room) 82%, transparent);
+  color: var(--ink-2);
   pointer-events: none;
 }
 
-.pl-flash,
-.pl-count {
-  font-family: var(--font-display);
-  font-stretch: 80%;
-  font-weight: 800;
-  line-height: 1;
-  text-align: center;
-  color: var(--chalk);
-  text-shadow:
-    0 0 0.25em rgb(0 0 0 / 0.85),
-    0 0.04em 0.08em rgb(0 0 0 / 0.9);
+.pl-badge-you::before {
+  content: '';
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--chalk);
+}
+
+@media (max-width: 61.99rem) {
+  /* Phone already shows Mirror state in the top-right pill and speed on the thumb dock. */
+  .pl-badge-mirror,
+  .pl-badge-speed {
+    display: none;
+  }
+
+  .pl-hud-end {
+    inset-block-start: 3.75rem;
+  }
 }
 
 .pl-flash {
-  max-inline-size: 90%;
-  font-size: clamp(2rem, 15cqmin, 8rem);
+  max-inline-size: 88%;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-m);
+  background: color-mix(in oklab, var(--room) 86%, transparent);
+  color: var(--chalk);
+  font-size: clamp(1.25rem, 6cqmin, 2.5rem);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
   animation: pl-flash 1100ms var(--ease-out) both;
-}
-
-.pl-count {
-  font-size: clamp(5rem, 45cqmin, 18rem);
-  color: var(--loop);
-  animation: pl-count 1000ms var(--ease-out) both;
 }
 
 @keyframes pl-flash {
   0% {
     opacity: 0;
-    scale: 0.92;
+    scale: 0.94;
   }
   12%,
-  60% {
+  65% {
     opacity: 1;
     scale: 1;
   }
@@ -258,19 +365,7 @@
   }
 }
 
-@keyframes pl-count {
-  0% {
-    scale: 1.15;
-    opacity: 0.4;
-  }
-  25% {
-    scale: 1;
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  /* The message still has to go away, just without the movement. */
   .pl-flash {
     animation: pl-flash-plain 1100ms steps(1, end) both !important;
   }
@@ -282,10 +377,48 @@
   }
 }
 
+/* Countdown ring beside the clip so dancers' feet stay unobstructed */
+
+.pl-countdown {
+  position: absolute;
+  inset-block-end: 1rem;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.45rem 1rem 0.45rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--room) 90%, transparent);
+  color: var(--chalk);
+  font-size: var(--t3);
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pl-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  font-size: var(--t3);
+  font-weight: 600;
+}
+
+.pl-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
 /* Camera */
 
 .cam-side {
-  background: #0b0810;
+  background: var(--raise);
+  border-radius: var(--radius-m);
 }
 
 .cam-video {
@@ -302,7 +435,7 @@
   block-size: 100%;
   padding: 1rem;
   text-align: center;
-  color: var(--chalk-dim);
+  color: var(--ink-2);
 }
 
 .cam-float {
@@ -311,14 +444,12 @@
   aspect-ratio: 3 / 4;
   translate: -50% -50%;
   border-radius: var(--radius-m);
-  outline: 3px solid var(--you);
-  background: #0b0810;
+  outline: 2px solid var(--loop);
+  background: var(--raise);
   overflow: hidden;
-  /* Room for its two buttons, however small the stage. */
   min-inline-size: calc(2 * var(--target-size) + 0.9rem);
 }
 
-/* A camera that cannot start grows to fit the reason, clear of the buttons. */
 .cam-float:has(.cam-problem) {
   min-inline-size: min(16rem, 90%);
   aspect-ratio: auto;
@@ -350,15 +481,99 @@
 
 .cam-tools {
   position: absolute;
-  inset-inline-end: 0.3rem;
-  inset-block-end: 0.3rem;
+  inset-inline-end: 0.35rem;
+  inset-block-end: 0.35rem;
   display: flex;
   gap: 0.3rem;
 }
 
 .cam-tools .btn {
-  background: rgb(27 23 34 / 0.75);
+  background: color-mix(in oklab, var(--room) 80%, transparent);
+  color: var(--chalk);
   border-color: transparent;
+}
+
+/* Controls hidden (full display) bar matching Tela frame d */
+
+.pl-clean-bar {
+  position: fixed;
+  inset-inline: max(1rem, env(safe-area-inset-left, 0px)) max(1rem, env(safe-area-inset-right, 0px));
+  inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.pl-clean-status {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1;
+  max-inline-size: 20rem;
+  block-size: 2rem;
+  padding: 0 0.95rem 0 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--room) 82%, transparent);
+  color: var(--chalk);
+  backdrop-filter: blur(8px);
+}
+
+.pl-clean-status svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+
+.pl-clean-track {
+  position: relative;
+  flex: 1;
+  block-size: 4px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--chalk) 28%, var(--room));
+  overflow: hidden;
+}
+
+.pl-clean-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 0%;
+  border-radius: 999px;
+  background: var(--loop);
+}
+
+.pl-restore {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 56px;
+  block-size: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--room) 82%, transparent);
+  color: var(--chalk);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chalk) 30%, transparent);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), scale 120ms var(--ease-out);
+}
+
+.pl-restore:hover {
+  background: color-mix(in oklab, var(--room) 94%, transparent);
+}
+
+.pl-restore:active {
+  scale: 0.95;
+}
+
+.pl-restore svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
 }
 
 /* Dock */
@@ -368,229 +583,467 @@
   container: dock / inline-size;
   display: grid;
   gap: 0.35rem;
-  padding: 0.5rem max(0.75rem, env(safe-area-inset-right, 0px)) max(0.6rem, env(safe-area-inset-bottom, 0px))
-    max(0.75rem, env(safe-area-inset-left, 0px));
-  border-block-start: 1px solid var(--line);
+  padding: 0.35rem max(1rem, env(safe-area-inset-right, 0px)) max(0.85rem, env(safe-area-inset-bottom, 0px))
+    max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--room);
 }
 
-/* A phone held sideways: controls go beside the picture instead of under it. */
+@media (min-width: 62rem) {
+  .pl-dock {
+    padding: 0.25rem 1.5rem 0.9rem;
+    gap: 0.4rem;
+  }
+}
+
+/* Landscape phone: keep controls usable without crushing the video */
 @media (orientation: landscape) and (max-height: 32rem) and (max-width: 61.99rem) {
-  .pl {
-    grid-template:
-      'top top' auto
-      'stage dock' minmax(0, 1fr) / minmax(0, 1fr) min(22rem, 45%);
+  .pl:not([data-clean='true']) {
+    grid-template: 'stage dock' minmax(0, 1fr) / minmax(0, 1fr) min(21rem, 46%);
   }
 
   .pl-dock {
-    align-content: start;
+    align-content: center;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding-inline-start: 0.75rem;
-    border-block-start: 0;
+    padding-block: 0.75rem;
     border-inline-start: 1px solid var(--line);
   }
 }
 
-.pl-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.25rem;
+/* Desktop transport row */
+
+.pl-controls-desk {
+  display: none;
+}
+
+@media (min-width: 62rem) {
+  .pl-controls-desk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.5rem;
+    min-block-size: 3.25rem;
+  }
 }
 
 .pl-group {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.375rem;
+  gap: 0.25rem;
+}
+
+.pl-controls-right {
+  margin-inline-start: auto;
 }
 
 .pl-play {
-  inline-size: 4.25rem;
-  block-size: 3rem;
-  border-radius: 999px;
+  inline-size: 48px;
+  block-size: 48px;
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--chalk);
+  color: var(--room);
+}
+
+.pl-play:hover {
+  background: color-mix(in oklab, var(--chalk) 90%, white);
+  color: var(--room);
 }
 
 .pl-play svg {
-  inline-size: 1.6rem;
-  block-size: 1.6rem;
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
 }
 
-.pl-save {
-  background: var(--loop);
-  border-color: var(--loop);
-  color: var(--loop-ink);
+.pl-time {
+  color: var(--ink-2);
+  font-size: var(--t3);
+  margin-inline: 0.5rem 0.75rem;
+  white-space: nowrap;
 }
 
-.pl-save:hover {
-  background: color-mix(in oklab, var(--loop) 88%, white);
-  border-color: transparent;
+.pl-vsep {
+  inline-size: 1px;
+  block-size: 1.5rem;
+  background: var(--line);
+  margin-inline: 0.25rem;
+  flex: none;
+}
+
+.pl-fstep {
+  inline-size: 2.75rem;
+  font-size: var(--t3);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.pl-loopchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  block-size: 2.75rem;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--raise);
+  color: var(--ink-2);
+  font-size: var(--t3);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+.pl-loopchip:hover {
+  background: var(--raise-strong);
+  color: var(--chalk);
+}
+
+.pl-loopchip-on {
+  color: var(--loop);
+  background: var(--loop-soft);
+}
+
+.pl-loopchip-on:hover {
+  color: var(--loop);
+  background: color-mix(in oklab, var(--loop) 24%, var(--room));
+}
+
+.pl-loopchip svg {
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  flex: none;
 }
 
 .pl-speed {
-  flex-wrap: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding-inline: 0.35rem;
+}
+
+.pl-speed-lbl {
+  color: var(--ink-3);
+  font-size: var(--t2);
+}
+
+.pl-speed-slider {
+  inline-size: 6.75rem;
 }
 
 .pl-speed-value {
-  min-inline-size: 5ch;
+  min-inline-size: 3.1rem;
   min-block-size: var(--target-size);
-  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;
   color: var(--chalk);
-  font-family: var(--font-display);
-  font-stretch: 85%;
-  font-weight: 700;
-  font-size: var(--step-2);
-  line-height: 1;
+  font-size: var(--t4);
+  font-weight: 500;
   text-align: center;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.pl-speed-slider {
-  inline-size: 9rem;
-}
-
-@container dock (inline-size < 44rem) {
-  .pl-controls {
-    justify-content: center;
+@container dock (inline-size < 74rem) {
+  .pl-controls-desk {
+    gap: 0.3rem 0.35rem;
   }
 
-  .pl-transport {
-    inline-size: 100%;
-    justify-content: center;
-    gap: 0.75rem;
+  .pl-controls-desk .btn:not(.btn-icon):not(.pl-play) {
+    padding-inline: 0.6rem;
+    gap: 0.35rem;
   }
 
-  .pl-loopgroup {
-    justify-content: center;
+  .pl-loopchip {
+    block-size: 2.5rem;
+    padding-inline: 0.7rem;
+    font-size: var(--t2);
   }
 
   .pl-speed {
-    inline-size: 100%;
+    gap: 0.45rem;
+    padding-inline: 0.15rem;
+  }
+
+  .pl-speed-lbl {
+    display: none;
   }
 
   .pl-speed-slider {
-    flex: 1;
-    inline-size: auto;
-    min-inline-size: 0;
+    inline-size: 4.75rem;
+  }
+
+  .pl-speed-value {
+    min-inline-size: 2.6rem;
+    font-size: var(--t3);
+  }
+
+  .pl-time {
+    margin-inline: 0.25rem 0.35rem;
+    font-size: var(--t2);
+  }
+
+  .pl-vsep {
+    display: none;
   }
 }
 
-/* Loop options popover */
+/* Phone 5-button thumb dock matching Tela frame c */
+
+.pl-controls-phone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block-start: 0.2rem;
+}
+
+@media (min-width: 62rem) {
+  .pl-controls-phone {
+    display: none;
+  }
+}
+
+.pl-dbtn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 52px;
+  block-size: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--raise);
+  color: var(--chalk);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 120ms var(--ease-out), scale 120ms var(--ease-out);
+}
+
+@media (min-width: 24rem) {
+  .pl-dbtn {
+    inline-size: 56px;
+    block-size: 56px;
+  }
+}
+
+.pl-dbtn:active {
+  scale: 0.95;
+}
+
+.pl-dbtn svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
+.pl-dbtn-txt {
+  font-size: var(--t3);
+  font-weight: 500;
+}
+
+.pl-dbtn-loop {
+  color: var(--loop);
+  background: var(--loop-soft);
+}
+
+.pl-dbtn-big {
+  inline-size: 60px;
+  block-size: 60px;
+  background: var(--chalk);
+  color: var(--room);
+}
+
+@media (min-width: 24rem) {
+  .pl-dbtn-big {
+    inline-size: 64px;
+    block-size: 64px;
+  }
+}
+
+/* Loop options popover matching Tela detail */
 
 .pl-pop {
   position-area: top;
   position-try-fallbacks: top span-right, top span-left;
   inset: auto;
-  margin: 0 0 0.5rem;
-  inline-size: min(20rem, calc(100vw - 1rem));
-  padding: 1rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-l);
-  background: var(--floor-raised);
+  margin: 0 0 0.65rem;
+  inline-size: min(22.5rem, calc(100vw - 1.5rem));
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: color-mix(in oklab, var(--chalk) 12%, var(--room));
   color: var(--chalk);
-  max-block-size: calc(100dvh - 1rem);
+  max-block-size: calc(100dvh - 2rem);
   overflow-y: auto;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
 }
 
 .pl-pop:popover-open {
   display: grid;
+}
+
+.pl-pop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 1rem;
+  min-block-size: 3.5rem;
+  padding-block: 0.35rem;
+}
+
+.pl-pop-row + .pl-pop-row,
+.pl-pop-row + .pl-edges,
+.pl-edges + .pl-pop-row {
+  border-block-start: 1px solid var(--line);
+}
+
+.pl-pop-lbl {
+  color: var(--chalk);
+  font-size: var(--t3);
+  font-weight: 500;
+}
+
+.pl-pop-sub {
+  display: block;
+  font-size: var(--t2);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.pl-pop-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .pl-edges {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.35rem;
+  padding-block: 0.5rem;
 }
 
 .pl-edge {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
 .pl-edge-name {
   flex: 1;
-  font-weight: 600;
+  color: var(--ink-2);
+  font-weight: 500;
 }
 
 .pl-edge-time {
-  min-inline-size: 5ch;
+  min-inline-size: 4.5ch;
   text-align: center;
 }
 
-.pl-gaps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.pl-gaps legend {
-  inline-size: 100%;
-  margin-block-end: 0.4rem;
-  padding: 0;
-  font-weight: 600;
-}
-
-.pl-gap span {
+.pl-stepper {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-block-size: var(--target-size);
-  min-inline-size: 3.2rem;
-  padding: 0 0.7em;
-  border: 1px solid var(--line);
+  gap: 0.25rem;
+}
+
+.pl-stepper output {
+  min-inline-size: 2.75rem;
+  text-align: center;
+  font-size: var(--t3);
+}
+
+.pl-switch-row {
+  cursor: pointer;
+}
+
+.pl-switch {
+  position: relative;
+  appearance: none;
+  flex: none;
+  margin: 0;
+  inline-size: 2.5rem;
+  block-size: 1.5rem;
   border-radius: 999px;
+  background: var(--line-strong);
   cursor: pointer;
+  transition: background-color 140ms var(--ease-out);
 }
 
-.pl-gap input:checked + span {
+.pl-switch::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 50%;
+  background: var(--ink-2);
+  transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+
+.pl-switch:checked {
   background: var(--chalk);
-  border-color: var(--chalk);
-  color: var(--floor);
-  font-weight: 650;
 }
 
-.pl-gap input:focus-visible + span {
-  outline: 2px solid var(--chalk);
-  outline-offset: 2px;
-}
-
-.pl-check {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-block-size: var(--target-size);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.pl-check input {
-  inline-size: 1.2rem;
-  block-size: 1.2rem;
-  accent-color: var(--loop);
+.pl-switch:checked::after {
+  transform: translateX(1rem);
+  background: var(--room);
 }
 
 /* Timeline */
 
 .tl {
   --at: 0;
-  /* One grip of room each side, so a loop edge at the very start or end stays on screen. */
-  --grip: max(1.4rem, calc(var(--target-size) * 0.7));
+  --grip: 1.1rem;
   display: grid;
-  gap: 0.2rem;
-  padding-inline: var(--grip);
+  gap: 0.15rem;
+}
+
+.tl-phone-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-block-size: 1.35rem;
+  font-size: var(--t2);
+}
+
+.tl-phone-name {
+  color: var(--loop);
+  font-size: var(--t3);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-phone-range {
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.tl-phone-time {
+  margin-inline-start: auto;
+  color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .tl-tapes {
-  position: relative;
-  block-size: max(1.5rem, calc(var(--target-size) * 0.72));
+  display: none;
+}
+
+@media (min-width: 62rem) {
+  .tl-phone-meta {
+    display: none;
+  }
+
+  .tl-tapes {
+    position: relative;
+    display: block;
+    block-size: 1.5rem;
+  }
 }
 
 .tl-tapes:empty {
@@ -600,17 +1053,18 @@
 .tl-tape {
   position: absolute;
   inset-block: 0;
-  min-inline-size: 0.6rem;
-  padding: 0 0.45rem;
+  min-inline-size: 1.5rem;
+  padding: 0 0.3rem;
   border: 0;
-  background: var(--floor-high);
-  color: var(--chalk);
-  font-size: var(--step--1);
-  font-weight: 600;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--t2);
+  font-weight: 400;
   text-align: start;
   cursor: pointer;
   overflow: hidden;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 50%, 100% 100%, 0 100%, 3px 50%);
+  transition: color 120ms var(--ease-out);
 }
 
 .tl-tape span {
@@ -621,51 +1075,17 @@
 }
 
 .tl-tape:hover {
-  background-color: var(--line-strong);
-}
-
-/* Status is told by the line's pattern as well as its colour: dashes for drilling, solid for got it. */
-.tl-tape[data-status='drilling'] {
-  --tape-mark: var(--loop);
-  background-image: repeating-linear-gradient(to right, var(--tape-mark) 0 6px, transparent 6px 10px);
-  background-size: 100% 3px;
-  background-position: bottom;
-  background-repeat: no-repeat;
-}
-
-.tl-tape[data-status='got-it'] {
-  --tape-mark: var(--you);
-  box-shadow: inset 0 -3px 0 var(--tape-mark);
+  color: var(--chalk);
 }
 
 .tl-tape[aria-pressed='true'] {
-  --tape-mark: var(--loop-ink);
-  background-color: var(--loop);
-  color: var(--loop-ink);
-}
-
-.tl-tape:focus-visible {
-  outline-offset: -2px;
-  outline-color: var(--chalk);
-}
-
-.tl-tape[aria-pressed='true']:focus-visible {
-  outline-color: var(--loop-ink);
-}
-
-@media (pointer: coarse) {
-  .tl-tapes {
-    block-size: var(--target-size);
-  }
-
-  .tl-tape {
-    min-inline-size: 1.5rem;
-  }
+  color: var(--loop);
+  font-weight: 500;
 }
 
 .tl-track {
   position: relative;
-  block-size: max(2rem, var(--target-size));
+  block-size: 2.5rem;
   border-radius: var(--radius-s);
 }
 
@@ -684,44 +1104,71 @@
 
 .tl-rail {
   inset-inline: 0;
-  block-size: 0.5rem;
+  block-size: 8px;
   border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    var(--chalk-dim) calc(var(--at) * 100%),
-    var(--line-control) calc(var(--at) * 100%)
-  );
+  background: var(--line);
+  overflow: hidden;
+}
+
+@media (min-width: 62rem) {
+  .tl-rail {
+    block-size: 12px;
+  }
+}
+
+.tl-played {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: calc(var(--at) * 100%);
+  background: color-mix(in oklab, var(--chalk) 30%, var(--room));
+}
+
+.tl-sec-band {
+  position: absolute;
+  inset-block: 0;
+  background: color-mix(in oklab, var(--chalk) 46%, var(--room));
+  border-radius: 3px;
 }
 
 .tl-loop {
-  block-size: 1rem;
+  block-size: 14px;
+  border-radius: 4px;
   background: var(--loop);
-  opacity: 0.85;
-  mix-blend-mode: screen;
 }
 
-/* Loop switched off: the stretch is kept but only outlined. */
+@media (min-width: 62rem) {
+  .tl-loop {
+    block-size: 20px;
+  }
+}
+
 .tl-loop[data-on='false'] {
-  background: none;
+  background: color-mix(in oklab, var(--loop) 20%, transparent);
   outline: 2px dashed var(--loop);
   outline-offset: -2px;
-  mix-blend-mode: normal;
 }
 
 .tl-head {
   position: absolute;
-  inset-block: 8%;
+  inset-block-start: 50%;
   inset-inline-start: calc(var(--at) * 100%);
-  inline-size: 3px;
-  translate: -50%;
+  inline-size: 4px;
+  block-size: 24px;
+  translate: -50% -50%;
   border-radius: 2px;
   background: var(--chalk);
-  box-shadow: 0 0 0 1.5px var(--floor);
+  box-shadow: 0 0 0 2px var(--room);
   pointer-events: none;
   z-index: 2;
 }
 
-/* The real slider is invisible and sits on top; the layers above are its picture. */
+@media (min-width: 62rem) {
+  .tl-head {
+    block-size: 28px;
+  }
+}
+
 .tl-seek {
   position: absolute;
   inset: 0;
@@ -777,7 +1224,6 @@
   z-index: 3;
 }
 
-/* Each grip sits outside its edge so the two never cover each other or the loop itself. */
 .tl-handle[data-edge='start'] {
   translate: -100%;
 }
@@ -785,8 +1231,8 @@
 .tl-handle::before {
   content: '';
   position: absolute;
-  inset-block: 0;
-  inline-size: 0.7rem;
+  inset-block: 0.45rem;
+  inline-size: 0.55rem;
   background: var(--loop);
   border-radius: 3px 0 0 3px;
   inset-inline-end: 0;
@@ -800,26 +1246,19 @@
 .tl-handle::after {
   content: '';
   position: absolute;
-  inset-block: 30%;
+  inset-block: 35%;
   inline-size: 2px;
   background: var(--loop-ink);
-  inset-inline-end: calc(0.35rem - 1px);
+  inset-inline-end: calc(0.275rem - 1px);
 }
 
 .tl-handle[data-edge='end']::after {
-  inset-inline: calc(0.35rem - 1px) auto;
+  inset-inline: calc(0.275rem - 1px) auto;
 }
 
 .tl-handle:focus-visible {
   outline: 2px solid var(--chalk);
   outline-offset: 1px;
-}
-
-.tl-times {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--step--1);
-  color: var(--chalk-dim);
 }
 
 /* Sections panel */
@@ -829,26 +1268,54 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 0.75rem 1rem 1rem;
+  padding: 0.9rem 1rem 1rem;
   border-inline-start: 1px solid var(--line);
-  background: var(--floor);
+  background: color-mix(in oklab, var(--chalk) 3%, var(--room));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-/* On small screens the panel slides over the lower part of the player. */
+.sec-phone-tools {
+  display: none;
+}
+
 @media (max-width: 61.99rem) {
   .sec {
     position: fixed;
     inset: auto 0 0;
     z-index: 20;
-    max-block-size: 62dvh;
+    max-block-size: 72dvh;
     padding-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
     border-inline-start: 0;
     border-block-start: 1px solid var(--line-strong);
     border-radius: var(--radius-l) var(--radius-l) 0 0;
-    background: var(--floor-raised);
-    box-shadow: 0 -1rem 3rem rgb(0 0 0 / 0.55);
+    background: color-mix(in oklab, var(--chalk) 8%, var(--room));
+    box-shadow: 0 -1rem 3rem rgb(0 0 0 / 0.5);
+  }
+
+  .sec-phone-tools {
+    display: grid;
+    gap: 0.75rem;
+    padding-block-end: 0.85rem;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .sec-phone-title strong {
+    display: block;
+    font-size: var(--t3);
+    font-weight: 500;
+    color: var(--chalk);
+  }
+
+  .sec-phone-title span {
+    font-size: var(--t2);
+    color: var(--ink-3);
+  }
+
+  .sec-phone-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
   }
 }
 
@@ -859,11 +1326,12 @@
 }
 
 .sec h2 {
-  font-size: var(--step-1);
+  font-size: var(--t3);
+  font-weight: 500;
 }
 
 .sec-empty {
-  color: var(--chalk-dim);
+  color: var(--ink-3);
 }
 
 .sec-list {
@@ -927,7 +1395,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-s);
   background: transparent;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .sec-name:hover {
@@ -936,13 +1404,13 @@
 
 .sec-name:focus-visible {
   border-color: var(--chalk);
-  background: var(--floor);
+  background: var(--room);
 }
 
 .sec-time {
   flex: none;
-  font-size: var(--step--1);
-  color: var(--chalk-dim);
+  font-size: var(--t1);
+  color: var(--ink-3);
 }
 
 .sec-status {
@@ -960,21 +1428,20 @@
   min-block-size: var(--target-size);
   padding: 0 0.7em;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-m);
   cursor: pointer;
 }
 
 .sec-status-option:hover {
-  border-color: var(--line);
+  background: var(--raise);
 }
 
 .sec-status-option:not(:has(input:checked)) .status {
-  color: var(--chalk-dim);
+  color: var(--ink-3);
 }
 
 .sec-status-option:has(input:checked) {
-  border-color: var(--line-strong);
-  background: var(--floor);
+  background: var(--raise);
 }
 
 .sec-status-option:has(input:focus-visible) {
@@ -993,12 +1460,12 @@
 }
 
 .sec-delete {
-  color: var(--chalk-dim);
+  color: var(--ink-2);
 }
 
 .sec-clip {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.65rem;
   justify-items: start;
   margin-block-start: auto;
   padding-block-start: 1rem;
@@ -1021,15 +1488,15 @@
 }
 
 .sec-size {
-  font-size: var(--step--1);
+  font-size: var(--t1);
   font-weight: 500;
-  color: var(--chalk-dim);
+  color: var(--ink-2);
 }
 
-/* On the toggle, pressed or not, the size follows the label, a little quieter. */
+/* On the toggle, pressed or not, the size follows the label with strong contrast. */
 .btn .sec-size {
   color: inherit;
-  opacity: 0.7;
+  opacity: 0.8;
 }
 
 .sec-progress {
@@ -1048,22 +1515,22 @@
 }
 
 .sec-progress::-webkit-progress-value {
-  background: var(--you);
+  background: var(--loop);
   border-radius: 999px;
 }
 
 .sec-progress::-moz-progress-bar {
-  background: var(--you);
+  background: var(--loop);
   border-radius: 999px;
 }
 
 .sec-device-note {
-  font-size: var(--step--1);
-  color: var(--chalk-dim);
+  font-size: var(--t2);
+  color: var(--ink-2);
 }
 
 .sec-link {
-  color: var(--chalk-dim);
+  color: var(--ink-2);
   text-underline-offset: 0.2em;
 }
 
@@ -1084,7 +1551,7 @@
 }
 
 .keys h2 {
-  font-size: var(--step-1);
+  font-size: var(--t3);
   margin-block-end: 0.5rem;
 }
 
@@ -1109,10 +1576,10 @@
 
 .keys-row dd {
   margin: 0;
-  color: var(--chalk-dim);
+  color: var(--ink-2);
 }
 
 .keys-note {
   margin-block: 1.25rem 1rem;
-  color: var(--chalk-dim);
+  color: var(--ink-2);
 }

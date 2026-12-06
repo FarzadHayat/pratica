@@ -1,17 +1,24 @@
 import { useEffect, useId, useRef } from 'react'
 import type { Section } from '../../shared/types'
 import { formatSpeed, formatTime } from '../lib/format'
-import type { Engine } from './engine'
-import { useEngine } from './hooks'
+import type { CamMode, Engine } from './engine'
+import { CAM_LABELS, useEngine } from './hooks'
 import {
-  ForwardIcon,
+  CameraIcon,
+  ExpandIcon,
+  FullscreenIcon,
+  LoopEndIcon,
   LoopIcon,
+  LoopStartIcon,
   MinusIcon,
+  MirrorIcon,
+  MutedIcon,
   PauseIcon,
   PlayIcon,
   PlusIcon,
-  RestartIcon,
   RewindIcon,
+  SoundIcon,
+  ZoomResetIcon,
 } from './icons'
 import { MAX_SPEED, MIN_SPEED, SPEED_STEP } from './loop'
 import { Timeline } from './Timeline'
@@ -19,69 +26,220 @@ import { Timeline } from './Timeline'
 interface Props {
   engine: Engine
   sections: Section[]
+  camMode: CamMode
+  onCycleCamera: () => void
   onSaveSection: () => void
+  onToggleClean: () => void
+  onToggleFullscreen: () => void
 }
 
-export function Dock({ engine, sections, onSaveSection }: Props) {
+const QUICK_SPEEDS = [0.5, 0.7, 0.8, 0.9, 1]
+
+export function Dock({
+  engine,
+  sections,
+  camMode,
+  onCycleCamera,
+  onSaveSection,
+  onToggleClean,
+  onToggleFullscreen,
+}: Props) {
   const playing = useEngine(engine, (s) => s.playing || s.countdown !== null)
+  const duration = useEngine(engine, (s) => s.duration)
   const range = useEngine(engine, (s) => s.range)
   const loopOn = useEngine(engine, (s) => s.loopOn)
   const saved = useEngine(engine, (s) => s.activeSectionId !== null)
+  const speed = useEngine(engine, (s) => s.speed)
+  const mirror = useEngine(engine, (s) => s.mirror)
+  const muted = useEngine(engine, (s) => s.muted)
+  const zoomed = useEngine(engine, (s) => s.zoom > 1)
+  const nowRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(
+    () =>
+      engine.onTime((time) => {
+        if (nowRef.current) nowRef.current.textContent = formatTime(time)
+      }),
+    [engine],
+  )
+
+  const cycleSpeed = () => {
+    const idx = QUICK_SPEEDS.findIndex((v) => Math.abs(v - speed) < 0.03)
+    const next = QUICK_SPEEDS[(idx + 1) % QUICK_SPEEDS.length]
+    engine.setSpeed(next)
+  }
 
   return (
     <div className="pl-dock">
       <Timeline engine={engine} sections={sections} />
-      <div className="pl-controls">
-        <div className="pl-group pl-transport" role="group" aria-label="Playback">
-          <button type="button" className="btn btn-icon" aria-label="Back to loop start" onClick={() => engine.restart()}>
-            <RestartIcon />
-          </button>
-          <button type="button" className="btn btn-icon" aria-label="Back 2 seconds" onClick={() => engine.seekBy(-2)}>
-            <RewindIcon />
-          </button>
+
+      {/* Desktop transport row matching Tela frame b */}
+      <div className="pl-controls pl-controls-desk">
+        <div className="pl-group" role="group" aria-label="Playback">
           <button
             type="button"
-            className="btn btn-tape pl-play"
+            className="btn pl-play"
             aria-label={playing ? 'Pause' : 'Play'}
             onClick={() => engine.toggle()}
           >
             {playing ? <PauseIcon /> : <PlayIcon />}
           </button>
-          <button type="button" className="btn btn-icon" aria-label="Forward 2 seconds" onClick={() => engine.seekBy(2)}>
-            <ForwardIcon />
-          </button>
+          <span className="pl-time">
+            <span ref={nowRef}>0:00</span> / {formatTime(duration)}
+          </span>
         </div>
 
-        <div className="pl-group pl-loopgroup" role="group" aria-label="Loop">
-          <button type="button" className="btn" onClick={() => engine.setStart()}>
-            Start here
-          </button>
-          <button type="button" className="btn" onClick={() => engine.setEnd()}>
-            End here
+        <div className="pl-group" role="group" aria-label="Loop">
+          <LoopOptions engine={engine} onSaveSection={onSaveSection} saved={saved} />
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label="Set loop start"
+            title="Set loop start ([)"
+            onClick={() => engine.setStart()}
+          >
+            <LoopStartIcon />
           </button>
           <button
             type="button"
             className="btn btn-icon"
-            aria-label="Loop"
-            aria-pressed={loopOn}
-            onClick={() => engine.toggleLoop()}
+            aria-label="Set loop end"
+            title="Set loop end (])"
+            onClick={() => engine.setEnd()}
           >
-            <LoopIcon />
+            <LoopEndIcon />
           </button>
-          <LoopOptions engine={engine} />
           {range && !saved && (
-            <button type="button" className="btn pl-save" onClick={onSaveSection}>
+            <button type="button" className="btn btn-raised" onClick={onSaveSection}>
               Save section
-            </button>
-          )}
-          {range && (
-            <button type="button" className="btn btn-ghost" onClick={() => engine.clearRange()}>
-              Whole clip
             </button>
           )}
         </div>
 
-        <Speed engine={engine} />
+        <span className="pl-vsep" aria-hidden="true" />
+
+        <div className="pl-group" role="group" aria-label="Seek">
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label="Back 5 seconds"
+            title="Back 5 seconds"
+            onClick={() => engine.seekBy(-5)}
+          >
+            <RewindIcon />
+          </button>
+          <button
+            type="button"
+            className="btn btn-icon pl-fstep"
+            aria-label="Back one frame"
+            title="Back one frame (,)"
+            onClick={() => engine.stepFrame(-1)}
+          >
+            -1f
+          </button>
+          <button
+            type="button"
+            className="btn btn-icon pl-fstep"
+            aria-label="Forward one frame"
+            title="Forward one frame (.)"
+            onClick={() => engine.stepFrame(1)}
+          >
+            +1f
+          </button>
+        </div>
+
+        <div className="pl-group pl-controls-right">
+          <Speed engine={engine} />
+          <span className="pl-vsep" aria-hidden="true" />
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={mirror}
+            aria-label="Mirror"
+            onClick={() => engine.toggleMirror()}
+          >
+            <MirrorIcon />
+            Mirror
+          </button>
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={camMode !== 'off'}
+            aria-label={`${CAM_LABELS[camMode]}. Change camera view`}
+            onClick={onCycleCamera}
+          >
+            <CameraIcon />
+            {camMode === 'off' ? 'Camera' : camMode === 'side' ? 'Beside' : 'Floating'}
+          </button>
+          {zoomed && (
+            <button type="button" className="btn btn-icon" aria-label="Reset zoom" title="Reset zoom (Z)" onClick={() => engine.resetView()}>
+              <ZoomResetIcon />
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+            onClick={() => engine.toggleMute()}
+          >
+            {muted ? <MutedIcon /> : <SoundIcon />}
+          </button>
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label="Hide controls"
+            title="Hide controls (H)"
+            onClick={onToggleClean}
+          >
+            <ExpandIcon />
+          </button>
+          {document.fullscreenEnabled && (
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-label="Full screen"
+              title="Full screen (F)"
+              onClick={onToggleFullscreen}
+            >
+              <FullscreenIcon />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Phone 5-button thumb dock matching Tela frame c */}
+      <div className="pl-controls-phone" role="group" aria-label="Player controls">
+        <button
+          type="button"
+          className="pl-dbtn pl-dbtn-txt"
+          aria-label={`Speed ${formatSpeed(speed)}. Tap to change`}
+          onClick={cycleSpeed}
+        >
+          {formatSpeed(speed)}
+        </button>
+        <button type="button" className="pl-dbtn" aria-label="Back 5 seconds" onClick={() => engine.seekBy(-5)}>
+          <RewindIcon />
+        </button>
+        <button
+          type="button"
+          className="pl-dbtn pl-dbtn-big"
+          aria-label={playing ? 'Pause' : 'Play'}
+          onClick={() => engine.toggle()}
+        >
+          {playing ? <PauseIcon /> : <PlayIcon />}
+        </button>
+        <button
+          type="button"
+          className={loopOn ? 'pl-dbtn pl-dbtn-loop' : 'pl-dbtn'}
+          aria-label="Loop"
+          aria-pressed={loopOn}
+          onClick={() => engine.toggleLoop()}
+        >
+          <LoopIcon />
+        </button>
+        <button type="button" className="pl-dbtn" aria-label="Hide controls" title="Hide controls" onClick={onToggleClean}>
+          <ExpandIcon />
+        </button>
       </div>
     </div>
   )
@@ -91,21 +249,8 @@ function Speed({ engine }: { engine: Engine }) {
   const speed = useEngine(engine, (s) => s.speed)
   const progress = ((speed - MIN_SPEED) / (MAX_SPEED - MIN_SPEED)) * 100
   return (
-    <div className="pl-group pl-speed" role="group" aria-label="Speed">
-      <button type="button" className="btn btn-icon" aria-label="Slower" onClick={() => engine.nudgeSpeed(-SPEED_STEP)}>
-        <MinusIcon />
-      </button>
-      <button
-        type="button"
-        className="pl-speed-value"
-        aria-label={`Speed ${formatSpeed(speed)}. Reset to 100%`}
-        onClick={() => engine.setSpeed(1)}
-      >
-        {formatSpeed(speed)}
-      </button>
-      <button type="button" className="btn btn-icon" aria-label="Faster" onClick={() => engine.nudgeSpeed(SPEED_STEP)}>
-        <PlusIcon />
-      </button>
+    <div className="pl-speed" role="group" aria-label="Speed">
+      <span className="pl-speed-lbl">Speed</span>
       <input
         className="slider pl-speed-slider"
         type="range"
@@ -118,27 +263,30 @@ function Speed({ engine }: { engine: Engine }) {
         style={{ '--slider-progress': `${progress}%` } as React.CSSProperties}
         onChange={(event) => engine.setSpeed(Number(event.currentTarget.value) / 100, false)}
       />
+      <button
+        type="button"
+        className="pl-speed-value"
+        aria-label={`Speed ${formatSpeed(speed)}. Reset to 100%`}
+        onClick={() => engine.setSpeed(1)}
+      >
+        {formatSpeed(speed)}
+      </button>
     </div>
   )
 }
 
-const GAPS = [
-  { value: 0, label: 'None' },
-  { value: 2, label: '2 s' },
-  { value: 4, label: '4 s' },
-  { value: 8, label: '8 s' },
-]
+const GAPS = [0, 2, 4, 8]
 
-/** Fine control of the loop: exact edges, a breather between repeats, and the speed ladder. */
-function LoopOptions({ engine }: { engine: Engine }) {
+/** Tela Loop chip + settings popover (Pause between repeats stepper + Speed up as I go switch + edges). */
+function LoopOptions({ engine, onSaveSection, saved }: { engine: Engine; onSaveSection: () => void; saved: boolean }) {
   const id = useId()
   const range = useEngine(engine, (s) => s.range)
+  const loopOn = useEngine(engine, (s) => s.loopOn)
   const gap = useEngine(engine, (s) => s.gap)
   const ladder = useEngine(engine, (s) => s.ladder)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
 
-  // Browsers without anchor positioning would drop the popover in the top-left corner.
   useEffect(() => {
     const pop = popRef.current
     const button = buttonRef.current
@@ -148,18 +296,50 @@ function LoopOptions({ engine }: { engine: Engine }) {
       const rect = button.getBoundingClientRect()
       pop.style.inset = 'auto'
       pop.style.insetBlockEnd = `${window.innerHeight - rect.top + 8}px`
-      pop.style.insetInlineStart = `${Math.max(8, Math.min(rect.left, window.innerWidth - 320))}px`
+      pop.style.insetInlineStart = `${Math.max(8, Math.min(rect.left, window.innerWidth - 360))}px`
     }
     pop.addEventListener('beforetoggle', place)
     return () => pop.removeEventListener('beforetoggle', place)
   }, [])
 
+  const stepGap = (delta: 1 | -1) => {
+    const idx = Math.max(0, GAPS.indexOf(gap))
+    const next = GAPS[Math.min(GAPS.length - 1, Math.max(0, idx + delta))]
+    engine.setGap(next)
+  }
+
   return (
     <>
-      <button ref={buttonRef} type="button" className="btn" popoverTarget={id}>
-        Options
+      <button
+        ref={buttonRef}
+        type="button"
+        className={loopOn ? 'pl-loopchip pl-loopchip-on' : 'pl-loopchip'}
+        popoverTarget={id}
+        aria-haspopup="dialog"
+        title="Loop settings"
+      >
+        <LoopIcon />
+        <span>{range ? `Loop ${formatTime(range.start)} to ${formatTime(range.end)}` : loopOn ? 'Loop on' : 'Loop'}</span>
       </button>
       <div ref={popRef} id={id} popover="auto" className="pl-pop">
+        <div className="pl-pop-row">
+          <span className="pl-pop-lbl">Loop</span>
+          <div className="pl-pop-btns">
+            <button type="button" className="btn btn-raised" aria-pressed={loopOn} onClick={() => engine.toggleLoop()}>
+              {loopOn ? 'On' : 'Off'}
+            </button>
+            {range && !saved && (
+              <button type="button" className="btn btn-raised" onClick={onSaveSection}>
+                Save
+              </button>
+            )}
+            {range && (
+              <button type="button" className="btn" onClick={() => engine.clearRange()}>
+                Whole clip
+              </button>
+            )}
+          </div>
+        </div>
         {range && (
           <div className="pl-edges">
             {(['start', 'end'] as const).map((edge) => (
@@ -186,24 +366,32 @@ function LoopOptions({ engine }: { engine: Engine }) {
             ))}
           </div>
         )}
-        <fieldset className="pl-gaps">
-          <legend>Pause between repeats</legend>
-          {GAPS.map((option) => (
-            <label key={option.value} className="pl-gap">
-              <input
-                type="radio"
-                name={`${id}-gap`}
-                className="visually-hidden"
-                checked={gap === option.value}
-                onChange={() => engine.setGap(option.value)}
-              />
-              <span>{option.label}</span>
-            </label>
-          ))}
-        </fieldset>
-        <label className="pl-check">
-          <input type="checkbox" checked={ladder} onChange={() => engine.toggleLadder()} />
-          Speed up as I go
+        <div className="pl-pop-row">
+          <span className="pl-pop-lbl" id={`${id}-pb`}>
+            Pause between repeats
+          </span>
+          <span className="pl-stepper" role="group" aria-labelledby={`${id}-pb`}>
+            <button type="button" className="btn btn-icon" aria-label="Shorter pause" onClick={() => stepGap(-1)}>
+              <MinusIcon />
+            </button>
+            <output>{gap === 0 ? 'Off' : `${gap} s`}</output>
+            <button type="button" className="btn btn-icon" aria-label="Longer pause" onClick={() => stepGap(1)}>
+              <PlusIcon />
+            </button>
+          </span>
+        </div>
+        <label className="pl-pop-row pl-switch-row">
+          <span className="pl-pop-lbl">
+            Speed up as I go
+            <span className="pl-pop-sub">+5% each repeat, up to 100%</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="pl-switch"
+            checked={ladder}
+            onChange={() => engine.toggleLadder()}
+          />
         </label>
       </div>
     </>

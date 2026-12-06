@@ -4,9 +4,9 @@ import { ConfirmDialog } from '../library/ConfirmDialog'
 import { formatBytes, formatTime } from '../lib/format'
 import { offlineSupported, useSaved } from '../lib/offline'
 import { useLibrary } from '../lib/store'
-import type { Engine } from './engine'
-import { useEngine } from './hooks'
-import { CloseIcon, PlayIcon, SavedIcon, StarIcon, TrashIcon } from './icons'
+import type { CamMode, Engine } from './engine'
+import { CAM_LABELS, useEngine } from './hooks'
+import { CameraIcon, CloseIcon, LoopEndIcon, LoopStartIcon, PlayIcon, SavedIcon, StarIcon, TrashIcon } from './icons'
 import { sortedSections } from './loop'
 
 const STATUSES: { value: PracticeStatus; label: string }[] = [
@@ -156,15 +156,28 @@ function KeepOnDevice({ clip }: { clip: Clip }) {
 interface Props {
   clip: Clip
   engine: Engine
+  camMode: CamMode
+  onCycleCamera: () => void
+  onSaveSection: () => void
   /** Section whose name field should take focus, set right after saving a new one. */
   focusSectionId: string | null
   onFocused: () => void
   onClose: () => void
 }
 
-export function SectionsPanel({ clip, engine, focusSectionId, onFocused, onClose }: Props) {
+export function SectionsPanel({
+  clip,
+  engine,
+  camMode,
+  onCycleCamera,
+  onSaveSection,
+  focusSectionId,
+  onFocused,
+  onClose,
+}: Props) {
   const patchClip = useLibrary((s) => s.patchClip)
   const activeId = useEngine(engine, (s) => s.activeSectionId)
+  const range = useEngine(engine, (s) => s.range)
   const sections = sortedSections(clip.sections)
   const focusRef = useRef<HTMLInputElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -215,6 +228,38 @@ export function SectionsPanel({ clip, engine, focusSectionId, onFocused, onClose
           <CloseIcon />
         </button>
       </header>
+
+      <div className="sec-phone-tools">
+        <div className="sec-phone-title">
+          <strong>{clip.title}</strong>
+          {clip.author && <span>{clip.author}</span>}
+        </div>
+        <div className="sec-phone-actions">
+          <button type="button" className="btn btn-raised" onClick={() => engine.setStart()}>
+            <LoopStartIcon />
+            Start
+          </button>
+          <button type="button" className="btn btn-raised" onClick={() => engine.setEnd()}>
+            <LoopEndIcon />
+            End
+          </button>
+          {range && !activeId && (
+            <button type="button" className="btn btn-tape" onClick={onSaveSection}>
+              Save section
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-raised"
+            aria-pressed={camMode !== 'off'}
+            aria-label={`${CAM_LABELS[camMode]}. Change camera view`}
+            onClick={onCycleCamera}
+          >
+            <CameraIcon />
+            {camMode === 'off' ? 'Camera' : camMode === 'side' ? 'Beside' : 'Floating'}
+          </button>
+        </div>
+      </div>
 
       {sections.length === 0 ? (
         <p className="sec-empty">

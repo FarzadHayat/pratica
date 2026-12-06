@@ -132,16 +132,22 @@ try {
   const sizeColours = await page.evaluate(() => {
     const size = document.querySelector('.sec-device button .sec-size')
     const s = getComputedStyle(size)
-    return { color: s.color, opacity: s.opacity, background: getComputedStyle(size.closest('button')).backgroundColor }
+    const toRgb = (cssColor) => {
+      const c = document.createElement('canvas')
+      c.width = 1
+      c.height = 1
+      const ctx = c.getContext('2d')
+      ctx.fillStyle = cssColor
+      ctx.fillRect(0, 0, 1, 1)
+      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+    }
+    return { fg: toRgb(s.color), opacity: Number(s.opacity), bg: toRgb(getComputedStyle(size.closest('button')).backgroundColor) }
   })
-  const rgb = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number)
   const lum = (c) => {
     const [r, g, b] = c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
-  const fg = rgb(sizeColours.color)
-  const bg = rgb(sizeColours.background)
-  const a = Number(sizeColours.opacity)
+  const { fg, bg, opacity: a } = sizeColours
   const shown = fg.map((v, i) => v * a + bg[i] * (1 - a))
   const [hi, lo] = [lum(shown), lum(bg)].sort((x, y) => y - x)
   const ratio = (hi + 0.05) / (lo + 0.05)
@@ -228,9 +234,23 @@ try {
 
   // Phone width, still offline.
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(200)
+  const closeSec = page.getByRole('button', { name: 'Close sections' })
+  if (await closeSec.isVisible().catch(() => false)) await closeSec.click()
+  await page.waitForTimeout(200)
   check('phone player has no sideways scroll', (await overflow()) <= 0)
   await page.screenshot({ path: `${out}/phone-player.png` })
+
+  // Hide controls (full display) on phone and bring them back.
+  await page.getByRole('button', { name: 'Hide controls' }).click()
+  await page.waitForTimeout(200)
+  check('hide controls hides dock and shows restore button', (await page.locator('.pl-dock').count()) === 0 && (await page.getByRole('button', { name: 'Show controls' }).isVisible()))
+  check('controls-hidden phone player has no sideways scroll', (await overflow()) <= 0)
+  await page.screenshot({ path: `${out}/phone-player-clean.png` })
+  await page.getByRole('button', { name: 'Show controls' }).click()
+  await page.waitForTimeout(200)
+  check('show controls brings dock back', await page.locator('.pl-dock').isVisible())
+
   await page.goto(base)
   await page.waitForSelector('.lib-grid')
   await page.waitForTimeout(300)

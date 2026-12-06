@@ -6,7 +6,7 @@ function Icon({ children, filled }: { children: ReactNode; filled?: boolean }) {
       viewBox="0 0 24 24"
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth={filled ? 0 : 2}
+      strokeWidth={filled ? 0 : 1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -23,8 +23,8 @@ export const PlayIcon = () => (
 )
 export const PauseIcon = () => (
   <Icon filled>
-    <rect x="5" y="4" width="5" height="16" rx="1.2" />
-    <rect x="14" y="4" width="5" height="16" rx="1.2" />
+    <rect x="6" y="4" width="4" height="16" rx="1" />
+    <rect x="14" y="4" width="4" height="16" rx="1" />
   </Icon>
 )
 export const BackIcon = () => (
@@ -40,40 +40,81 @@ export const RestartIcon = () => (
 )
 export const RewindIcon = () => (
   <Icon>
-    <path d="M4 12a8 8 0 1 0 2.6-5.9" />
-    <path d="M4 4v4.5h4.5" />
+    <path d="M3 12a9 9 0 1 0 3-6.7" />
+    <path d="M3 4v5h5" />
+    <text x="12" y="15.5" fontSize="8" textAnchor="middle" fill="currentColor" stroke="none" fontWeight="600">
+      5
+    </text>
   </Icon>
 )
 export const ForwardIcon = () => (
   <Icon>
-    <path d="M20 12a8 8 0 1 1-2.6-5.9" />
-    <path d="M20 4v4.5h-4.5" />
+    <path d="M21 12a9 9 0 1 1-3-6.7" />
+    <path d="M21 4v5h-5" />
+  </Icon>
+)
+export const LoopStartIcon = () => (
+  <Icon>
+    <path d="M10 4H6v16h4" />
+    <path d="M13 9l5 3-5 3z" fill="currentColor" />
+  </Icon>
+)
+export const LoopEndIcon = () => (
+  <Icon>
+    <path d="M14 4h4v16h-4" />
+    <path d="M11 9l-5 3 5 3z" fill="currentColor" />
   </Icon>
 )
 export const MirrorIcon = () => (
   <Icon>
-    <path d="M12 3v18" strokeDasharray="2 3" />
+    <path d="M12 3v18" />
     <path d="M9 7 3 17h6z" />
-    <path d="M15 7l6 10h-6z" fill="currentColor" />
+    <path d="M15 7l6 10h-6z" />
   </Icon>
 )
 export const CameraIcon = () => (
   <Icon>
-    <rect x="3" y="6" width="13" height="12" rx="2.5" />
-    <path d="M16 10.5 21 8v8l-5-2.5" />
+    <rect x="2" y="6" width="14" height="12" rx="2" />
+    <path d="M16 10l6-3v10l-6-3" />
   </Icon>
 )
 export const LoopIcon = () => (
   <Icon>
-    <path d="M17 3l3 3-3 3" />
-    <path d="M20 6H8a4 4 0 0 0-4 4v1" />
-    <path d="M7 21l-3-3 3-3" />
-    <path d="M4 18h12a4 4 0 0 0 4-4v-1" />
+    <path d="M17 2l3 3-3 3" />
+    <path d="M4 11V9a4 4 0 0 1 4-4h12" />
+    <path d="M7 22l-3-3 3-3" />
+    <path d="M20 13v2a4 4 0 0 1-4 4H4" />
   </Icon>
 )
 export const FullscreenIcon = () => (
   <Icon>
     <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+  </Icon>
+)
+export const ExpandIcon = () => (
+  <Icon>
+    <path d="M14 4h6v6" />
+    <path d="M20 4l-6.5 6.5" />
+    <path d="M10 20H4v-6" />
+    <path d="M4 20l6.5-6.5" />
+  </Icon>
+)
+export const ShowControlsIcon = () => (
+  <Icon>
+    <rect x="3" y="14" width="18" height="7" rx="2" />
+    <path d="M8 9l4-4 4 4" />
+    <path d="M7.5 17.5h.01M12 17.5h.01M16.5 17.5h.01" strokeWidth="2.5" />
+  </Icon>
+)
+export const MoreIcon = () => (
+  <Icon>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />
+  </Icon>
+)
+export const PhoneIcon = () => (
+  <Icon>
+    <rect x="6" y="2" width="12" height="20" rx="2.5" />
+    <path d="M11 18h2" />
   </Icon>
 )
 export const ListIcon = () => (
@@ -96,12 +137,12 @@ export const MutedIcon = () => (
 )
 export const MinusIcon = () => (
   <Icon>
-    <path d="M6 12h12" />
+    <path d="M5 12h14" />
   </Icon>
 )
 export const PlusIcon = () => (
   <Icon>
-    <path d="M6 12h12M12 6v12" />
+    <path d="M12 5v14M5 12h14" />
   </Icon>
 )
 export const CloseIcon = () => (
@@ -111,14 +152,14 @@ export const CloseIcon = () => (
 )
 export const KeyboardIcon = () => (
   <Icon>
-    <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
-    <path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" />
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
   </Icon>
 )
 export const ZoomResetIcon = () => (
   <Icon>
-    <circle cx="11" cy="11" r="6.5" />
-    <path d="M20 20l-4.2-4.2M8.5 11h5" />
+    <circle cx="11" cy="11" r="7" />
+    <path d="M21 21l-4.5-4.5M8 11h6" />
   </Icon>
 )
 export const TrashIcon = () => (
@@ -134,16 +175,14 @@ export const GripIcon = () => (
 export const StarIcon = ({ on }: { on: boolean }) => (
   <Icon>
     <path
-      d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"
+      d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"
       fill={on ? 'currentColor' : 'none'}
     />
   </Icon>
 )
-/** Kept on this device: an arrow down into a tray. */
 export const SavedIcon = () => (
   <Icon>
-    <path d="M12 4v10" />
-    <path d="m7.5 9.5 4.5 4.5 4.5-4.5" />
-    <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+    <path d="M12 3v11M7 9l5 5 5-5" />
+    <path d="M4 17v3h16v-3" />
   </Icon>
 )

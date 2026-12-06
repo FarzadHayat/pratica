@@ -1,8 +1,9 @@
 import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Clip, SourceKind } from '../../shared/types'
-import { remoteHref } from '../lib/route'
 import { formatBytes } from '../lib/format'
 import { offlineSupported, totalBytes, useSaved } from '../lib/offline'
+import { applyRoomSample, samplePosterColor } from '../lib/roomColor'
+import { remoteHref } from '../lib/route'
 import { useLibrary } from '../lib/store'
 import { ClipTile } from './ClipTile'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -20,10 +21,20 @@ import {
   visibleClips,
   withKnownSource,
   type LibraryView,
-  type ShowFilter,
   type SortKey,
 } from './helpers'
-import { CloseIcon, OfflineIcon, PhoneIcon, SavedIcon, SearchIcon, SourcesIcon, SyncIcon, WarningIcon } from './icons'
+import {
+  CloseIcon,
+  GridIcon,
+  NextIcon,
+  OfflineIcon,
+  PhoneIcon,
+  PlusIcon,
+  SavedIcon,
+  SearchIcon,
+  SyncIcon,
+  WarningIcon,
+} from './icons'
 import { LocalSourcesDialog } from './LocalSourcesDialog'
 import { SourcesDialog } from './SourcesDialog'
 import { useSync } from './useSync'
@@ -38,11 +49,6 @@ function writeSession(key: string, value: string) {
     // Nothing to do.
   }
 }
-
-const SHOW_CHIPS: { value: ShowFilter; label: string }[] = [
-  { value: 'queued', label: 'Practise next' },
-  ...STATUSES.map((status) => ({ value: status, label: STATUS_LABEL[status] })),
-]
 
 export function Library() {
   const mode = useLibrary((s) => s.mode)
@@ -71,15 +77,16 @@ export function Library() {
   const sortId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useRef<HTMLInputElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   const [savedView, setView] = useState<LibraryView>(() => parseView(readSession(VIEW_KEY)))
   const [sourcesKind, setSourcesKind] = useState<SourceKind | null>(null)
   const [localDialogOpen, setLocalDialogOpen] = useState(false)
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [dropping, setDropping] = useState(false)
   const [deleting, setDeleting] = useState<Clip | null>(null)
   const [removingClips, setRemovingClips] = useState<Clip[] | null>(null)
 
-  // Until the library has loaded there are no sources to check the saved one against.
   const view = loaded ? withKnownSource(savedView, sources) : savedView
   const change = (patch: Partial<LibraryView>) => setView({ ...view, ...patch })
 
@@ -93,13 +100,64 @@ export function Library() {
     [clips, search, view.sourceId, view.show, view.saved, view.sort, savedIds],
   )
   const perSource = useMemo(() => countBySource(clips), [clips])
+  const queuedCount = useMemo(() => clips.reduce((n, clip) => (clip.queued ? n + 1 : n), 0), [clips])
   const unsavedCount = useMemo(() => shown.reduce((n, clip) => (clip.id in sizes ? n : n + 1), 0), [shown, sizes])
   const shownBytes = useMemo(() => shown.reduce((sum, clip) => sum + (sizes[clip.id] ?? 0), 0), [shown, sizes])
   const allShownSaved = shown.length > 0 && unsavedCount === 0
   const showKeepAll = !standalone && offlineSupported() && (!!batch || (shown.length > 0 && (online || allShownSaved)))
   const removingBytes = removingClips ? removingClips.reduce((sum, clip) => sum + (sizes[clip.id] ?? 0), 0) : 0
 
-  // Coming back from a clip lands where the dancer left the wall.
+  // Tint the room from the focused/hovered poster, defaulting to the first visible clip.
+  const tintToken = useRef(0)
+  const tintRoom = useCallback((posterUrl: string) => {
+    const token = ++tintToken.current
+    void samplePosterColor(posterUrl).then((rgb) => {
+      if (tintToken.current === token) applyRoomSample(rgb)
+    })
+  }, [])
+
+  const firstPoster = shown[0]?.posterUrl ?? ''
+  useEffect(() => {
+    if (firstPoster) tintRoom(firstPoster)
+  }, [firstPoster, tintRoom])
+
+  const useGridMode = Boolean(search.trim()) || Boolean(view.show) || view.saved
+
+  // When viewing "All" with multiple collections and no filter, group into one horizontal strip per collection (zero duplicates).
+  const collectionRows = useMemo(() => {
+    if (useGridMode || view.sourceId !== null || sources.length < 2) return null
+    const seen = new Set<string>()
+    const rows = sources
+      .map((source) => {
+        const rowClips = shown.filter((c) => {
+          if (seen.has(c.id) || !c.sourceIds.includes(source.id)) return false
+          seen.add(c.id)
+          return true
+        })
+        return {
+          id: source.id,
+          name: source.name,
+          sourceId: source.id as string | null,
+          clips: rowClips,
+        }
+      })
+      .filter((row) => row.clips.length > 0)
+    const ungrouped = shown.filter((c) => !seen.has(c.id))
+    if (ungrouped.length > 0) {
+      rows.push({ id: '__other__', name: 'Other', sourceId: null, clips: ungrouped })
+    }
+    return rows.length >= 2 ? rows : null
+  }, [shown, sources, view.sourceId, useGridMode])
+
+  const activeHeading = useMemo(() => {
+    if (view.sourceId) return sources.find((s) => s.id === view.sourceId)?.name ?? 'Clips'
+    if (view.saved) return 'On this device'
+    if (view.show === 'queued') return 'Practise next'
+    if (view.show) return STATUS_LABEL[view.show]
+    return 'All clips'
+  }, [view.sourceId, view.saved, view.show, sources])
+
+  // Restore scroll position when coming back from a clip.
   const restored = useRef(false)
   useLayoutEffect(() => {
     if (restored.current || !loaded || clips.length === 0) return
@@ -129,9 +187,10 @@ export function Library() {
   const syncSource = useCallback((sourceId: string) => void startSync(sourceId), [startSync])
 
   const hasClips = clips.length > 0
-
   const pickFiles = () => fileInputRef.current?.click()
   const pickFolder = () => folderInputRef.current?.click()
+  const openAdd = () => (standalone ? setLocalDialogOpen(true) : setSourcesKind('instagram'))
+  const totalSavedBytes = totalBytes(sizes)
 
   return (
     <div
@@ -185,28 +244,72 @@ export function Library() {
           />
         </>
       )}
+
       <header className="lib-header">
         <h1 className="lib-wordmark">Prática</h1>
-        <div className="lib-search" role="search">
-          <label className="visually-hidden" htmlFor={searchId}>
-            Search clips
-          </label>
-          <SearchIcon />
-          <input
-            id={searchId}
-            className="field"
-            type="search"
-            placeholder="Search clips"
-            value={view.search}
-            onChange={(event) => change({ search: event.target.value })}
-            autoComplete="off"
-            enterKeyHint="search"
-          />
-        </div>
+
+        {hasClips && (
+          <nav className="lib-nav" aria-label="Collections">
+            <button
+              type="button"
+              className="lib-nav-item"
+              aria-current={view.sourceId === null && !view.saved && view.show !== 'queued' ? 'page' : undefined}
+              onClick={() => change({ sourceId: null, saved: false, show: view.show === 'queued' ? null : view.show })}
+            >
+              All <span className="lib-nav-num">{clips.length}</span>
+            </button>
+            {sources.map((source) => (
+              <button
+                key={source.id}
+                type="button"
+                className="lib-nav-item"
+                aria-current={view.sourceId === source.id ? 'page' : undefined}
+                onClick={() => change({ sourceId: view.sourceId === source.id ? null : source.id, saved: false })}
+              >
+                {source.name}
+                <span className="lib-nav-num">{perSource.get(source.id) ?? 0}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+
         <div className="lib-actions">
+          <div className="lib-search" data-open={mobileSearchOpen || Boolean(view.search) || undefined} role="search">
+            <label className="visually-hidden" htmlFor={searchId}>
+              Search clips
+            </label>
+            <SearchIcon />
+            <input
+              ref={searchInputRef}
+              id={searchId}
+              className="field"
+              type="search"
+              placeholder="Search"
+              value={view.search}
+              onChange={(event) => change({ search: event.target.value })}
+              autoComplete="off"
+              enterKeyHint="search"
+            />
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-icon lib-mobile-search-btn"
+            aria-label="Search"
+            aria-pressed={mobileSearchOpen}
+            onClick={() => {
+              setMobileSearchOpen((open) => {
+                if (!open) requestAnimationFrame(() => searchInputRef.current?.focus())
+                return !open
+              })
+            }}
+          >
+            <SearchIcon />
+          </button>
+
           {standalone ? (
-            <button type="button" className="btn" onClick={() => setLocalDialogOpen(true)}>
-              <SourcesIcon />
+            <button type="button" className="btn btn-tape lib-add-btn" onClick={() => setLocalDialogOpen(true)}>
+              <PlusIcon />
               <span>Add videos</span>
             </button>
           ) : (
@@ -223,21 +326,21 @@ export function Library() {
                 <>
                   <button
                     type="button"
-                    className="btn"
+                    className="btn btn-icon lib-sync-btn"
+                    aria-label="Sync"
+                    title="Sync"
                     disabled={sync.running || sources.length === 0}
                     onClick={() => void sync.start()}
                   >
                     <SyncIcon />
-                    <span>Sync</span>
                   </button>
-                  <button type="button" className="btn" onClick={() => setSourcesKind('instagram')}>
-                    <SourcesIcon />
+                  <a className="btn btn-icon lib-remote-btn" href={remoteHref} aria-label="Remote" title="Phone remote">
+                    <PhoneIcon />
+                  </a>
+                  <button type="button" className="btn btn-tape lib-add-btn" onClick={() => setSourcesKind('instagram')}>
+                    <PlusIcon />
                     <span>Sources</span>
                   </button>
-                  <a className="btn" href={remoteHref}>
-                    <PhoneIcon />
-                    <span>Remote</span>
-                  </a>
                 </>
               )}
             </>
@@ -249,15 +352,7 @@ export function Library() {
         className="lib-sync"
         role="status"
         aria-live="polite"
-        data-kind={
-          standalone
-            ? importing
-              ? 'running'
-              : importError
-                ? 'error'
-                : 'idle'
-            : sync.view.kind
-        }
+        data-kind={standalone ? (importing ? 'running' : importError ? 'error' : 'idle') : sync.view.kind}
       >
         {standalone ? (
           <>
@@ -267,9 +362,7 @@ export function Library() {
                   {importing.label}
                   {importing.total > 0 ? ` ${Math.min(importing.done + 1, importing.total)} of ${importing.total}` : ''}
                 </span>
-                {importing.total > 0 && (
-                  <progress max={importing.total} value={importing.done} aria-label="Import progress" />
-                )}
+                {importing.total > 0 && <progress max={importing.total} value={importing.done} aria-label="Import progress" />}
               </>
             )}
             {!importing && importError && (
@@ -287,9 +380,7 @@ export function Library() {
             {sync.view.kind === 'running' && (
               <>
                 <span className="lib-sync-text">{sync.view.message}</span>
-                {sync.view.total > 0 && (
-                  <progress max={sync.view.total} value={sync.view.done} aria-label="Sync progress" />
-                )}
+                {sync.view.total > 0 && <progress max={sync.view.total} value={sync.view.done} aria-label="Sync progress" />}
               </>
             )}
             {sync.view.kind === 'finished' && <span className="lib-sync-text">{sync.view.message}</span>}
@@ -326,10 +417,10 @@ export function Library() {
               <button type="button" className="btn btn-tape" onClick={pickFiles}>
                 Pick videos
               </button>
-              <button type="button" className="btn" onClick={pickFolder}>
+              <button type="button" className="btn btn-raised" onClick={pickFolder}>
                 Pick a folder
               </button>
-              <button type="button" className="btn" onClick={() => setLocalDialogOpen(true)}>
+              <button type="button" className="btn btn-raised" onClick={() => setLocalDialogOpen(true)}>
                 {extensionVersion ? 'Instagram connected' : 'Instagram extension'}
               </button>
             </div>
@@ -354,7 +445,7 @@ export function Library() {
               <button type="button" className="btn btn-tape" onClick={() => setSourcesKind('instagram')}>
                 Add an Instagram collection
               </button>
-              <button type="button" className="btn" onClick={() => setSourcesKind('folder')}>
+              <button type="button" className="btn btn-raised" onClick={() => setSourcesKind('folder')}>
                 Add a folder
               </button>
             </div>
@@ -375,73 +466,16 @@ export function Library() {
 
         {hasClips && (
           <>
-            <div className="lib-chips" role="group" aria-label="Filter clips">
-              <div className="lib-chip-set" role="group" aria-label="Source">
-                <button
-                  type="button"
-                  className="chip"
-                  aria-pressed={view.sourceId === null}
-                  onClick={() => change({ sourceId: null })}
-                >
-                  All
-                </button>
-                {sources.map((source) => (
-                  <button
-                    key={source.id}
-                    type="button"
-                    className="chip"
-                    aria-pressed={view.sourceId === source.id}
-                    onClick={() => change({ sourceId: view.sourceId === source.id ? null : source.id })}
-                  >
-                    {source.name}
-                    <span className="lib-chip-count">
-                      {perSource.get(source.id) ?? 0}
-                      <span className="visually-hidden"> clips</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div className="lib-chip-set" role="group" aria-label="Practice">
-                {SHOW_CHIPS.map((chip) => (
-                  <button
-                    key={chip.value}
-                    type="button"
-                    className="chip"
-                    aria-pressed={view.show === chip.value}
-                    onClick={() => change({ show: view.show === chip.value ? null : chip.value })}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-              {!standalone && (savedIds.size > 0 || view.saved) && (
-                <div className="lib-chip-set" role="group" aria-label="Device">
-                  <button
-                    type="button"
-                    className="chip"
-                    aria-pressed={view.saved}
-                    onClick={() => change({ saved: !view.saved })}
-                  >
-                    <SavedIcon />
-                    On this device
-                    <span className="lib-chip-count">
-                      <span className="visually-hidden">, using </span>
-                      {formatBytes(totalBytes(sizes))}
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-
             <div className="lib-toolbar">
               <div className="lib-toolbar-start">
+                <h2 className="lib-heading">{activeHeading}</h2>
                 <p className="lib-count" aria-live="polite">
                   {clipCountLabel(shown.length)}
                 </p>
                 {showKeepAll && (
                   <button
                     type="button"
-                    className={batch ? 'btn btn-ghost' : 'btn'}
+                    className={batch ? 'btn btn-ghost' : 'btn btn-raised lib-keep-btn'}
                     aria-pressed={batch ? undefined : allShownSaved}
                     disabled={!batch && !allShownSaved && !online}
                     onClick={() => {
@@ -473,20 +507,73 @@ export function Library() {
                   </button>
                 )}
               </div>
-              <div className="lib-sort">
-                <label htmlFor={sortId}>Sort</label>
-                <select
-                  id={sortId}
-                  className="field"
-                  value={view.sort}
-                  onChange={(event) => change({ sort: event.target.value as SortKey })}
-                >
-                  {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
-                    <option key={key} value={key}>
-                      {SORT_LABEL[key]}
-                    </option>
+
+              <div className="lib-toolbar-end">
+                <div className="lib-filters" role="group" aria-label="Filter clips">
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={view.show === null && !view.saved}
+                    onClick={() => change({ show: null, saved: false })}
+                  >
+                    All
+                  </button>
+                  {STATUSES.map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      className="chip"
+                      aria-pressed={view.show === status}
+                      onClick={() => change({ show: view.show === status ? null : status })}
+                    >
+                      {STATUS_LABEL[status]}
+                    </button>
                   ))}
-                </select>
+                  <span className="lib-vsep" aria-hidden="true" />
+                  <button
+                    type="button"
+                    className="chip lib-chip-desk"
+                    aria-pressed={view.show === 'queued'}
+                    onClick={() => change({ show: view.show === 'queued' ? null : 'queued' })}
+                  >
+                    <NextIcon on={view.show === 'queued'} />
+                    Practise next
+                    {queuedCount > 0 && <span className="lib-chip-count">{queuedCount}</span>}
+                  </button>
+                  {!standalone && (savedIds.size > 0 || view.saved) && (
+                    <button
+                      type="button"
+                      className="chip lib-chip-desk"
+                      aria-pressed={view.saved}
+                      onClick={() => change({ saved: !view.saved })}
+                    >
+                      <SavedIcon />
+                      On this device
+                      <span className="lib-chip-count">
+                        <span className="visually-hidden">, using </span>
+                        {formatBytes(totalSavedBytes)}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="lib-sort">
+                  <label className="visually-hidden" htmlFor={sortId}>
+                    Sort
+                  </label>
+                  <select
+                    id={sortId}
+                    className="field"
+                    value={view.sort}
+                    onChange={(event) => change({ sort: event.target.value as SortKey })}
+                  >
+                    {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
+                      <option key={key} value={key}>
+                        {SORT_LABEL[key]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -511,17 +598,46 @@ export function Library() {
             </div>
 
             {shown.length > 0 ? (
-              <ul className="lib-grid" role="list">
-                {shown.map((clip) => (
-                  <ClipTile key={clip.id} clip={clip} onDelete={askDelete} />
-                ))}
-              </ul>
+              collectionRows ? (
+                <div className="lib-rows">
+                  {collectionRows.map((row, idx) => (
+                    <section key={row.id} className={idx === 0 ? 'lib-row-first' : 'lib-next-row'} aria-label={row.name}>
+                      <div className="lib-row-head">
+                        <div className="lib-row-title">
+                          <h3>{row.name}</h3>
+                          <span className="lib-row-count">{clipCountLabel(row.clips.length)}</span>
+                        </div>
+                        {row.sourceId && (
+                          <button
+                            type="button"
+                            className="btn lib-row-open"
+                            onClick={() => change({ sourceId: row.sourceId, saved: false })}
+                          >
+                            View all
+                          </button>
+                        )}
+                      </div>
+                      <ul className={idx === 0 ? 'lib-grid lib-strip' : 'lib-strip'} role="list">
+                        {row.clips.map((clip) => (
+                          <ClipTile key={clip.id} clip={clip} onDelete={askDelete} onFocusPoster={tintRoom} />
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <ul className={useGridMode ? 'lib-grid lib-grid-wrap' : 'lib-grid lib-strip'} role="list">
+                  {shown.map((clip) => (
+                    <ClipTile key={clip.id} clip={clip} onDelete={askDelete} onFocusPoster={tintRoom} />
+                  ))}
+                </ul>
+              )
             ) : (
               <section className="lib-empty">
                 <h2>No clips match</h2>
                 {isFiltered(view) && (
                   <div className="lib-empty-actions">
-                    <button type="button" className="btn" onClick={() => setView({ ...DEFAULT_VIEW, sort: view.sort })}>
+                    <button type="button" className="btn btn-raised" onClick={() => setView({ ...DEFAULT_VIEW, sort: view.sort })}>
                       Clear filters
                     </button>
                   </div>
@@ -532,12 +648,48 @@ export function Library() {
         )}
       </main>
 
+      {/* Phone bottom tab bar, matching Tela frame e */}
+      {hasClips && (
+        <nav className="lib-tabbar" aria-label="Views">
+          <button
+            type="button"
+            className="lib-tab"
+            aria-current={view.show !== 'queued' && !view.saved ? 'page' : undefined}
+            onClick={() => change({ show: view.show === 'queued' ? null : view.show, saved: false })}
+          >
+            <GridIcon />
+            <span>Library</span>
+          </button>
+          <button
+            type="button"
+            className="lib-tab"
+            aria-current={view.show === 'queued' ? 'page' : undefined}
+            onClick={() => change({ show: view.show === 'queued' ? null : 'queued', saved: false })}
+          >
+            <NextIcon on={view.show === 'queued'} />
+            <span>Practise next</span>
+          </button>
+          {standalone ? (
+            <button type="button" className="lib-tab" onClick={openAdd}>
+              <PlusIcon />
+              <span>Add videos</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="lib-tab"
+              aria-current={view.saved ? 'page' : undefined}
+              onClick={() => change({ saved: !view.saved, show: null })}
+            >
+              <SavedIcon />
+              <span>On this device</span>
+            </button>
+          )}
+        </nav>
+      )}
+
       {localDialogOpen && (
-        <LocalSourcesDialog
-          onPickFiles={pickFiles}
-          onPickFolder={pickFolder}
-          onClose={() => setLocalDialogOpen(false)}
-        />
+        <LocalSourcesDialog onPickFiles={pickFiles} onPickFolder={pickFolder} onClose={() => setLocalDialogOpen(false)} />
       )}
 
       {sourcesKind && (

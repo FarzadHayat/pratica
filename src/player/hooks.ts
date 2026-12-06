@@ -14,6 +14,8 @@ export function useEngine<T>(engine: Engine, selector: (state: EngineState) => T
 export interface PlayerActions {
   cycleCamera: () => void
   toggleFullscreen: () => void
+  toggleClean: () => void
+  exitClean: () => void
   togglePanel: () => void
   saveSection: () => void
   showShortcuts: () => void
@@ -110,6 +112,10 @@ export function useKeyboard(engine: Engine | null, actions: PlayerActions) {
             return once && (a.cycleCamera(), true)
           case 'KeyF':
             return once && (a.toggleFullscreen(), true)
+          case 'KeyH':
+            return once && (a.toggleClean(), true)
+          case 'Escape':
+            return once && (a.exitClean(), true)
           case 'KeyZ':
             return once && (engine.resetView(), true)
           case 'KeyT':

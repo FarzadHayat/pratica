@@ -4,6 +4,7 @@ import { formatSpeed } from '../lib/format'
 import { CameraFloat, CameraSide } from './Camera'
 import type { CamMode, Engine } from './engine'
 import { useEngine } from './hooks'
+import { MirrorIcon } from './icons'
 import { zoomAt } from './loop'
 
 interface Props {
@@ -13,28 +14,29 @@ interface Props {
   engine: Engine | null
   videoRef: RefObject<HTMLVideoElement | null>
   camMode: CamMode
+  clean: boolean
 }
 
-export function Stage({ clip, src, engine, videoRef, camMode }: Props) {
+export function Stage({ clip, src, engine, videoRef, camMode, clean }: Props) {
   return (
-    <div className="pl-stage" data-cam={camMode}>
+    <div className="pl-stage" data-cam={camMode} data-clean={clean || undefined}>
       <div className="pl-view pl-view-clip">
         <ClipPicture clip={clip} src={src} engine={engine} videoRef={videoRef} />
-        {engine && <Hud engine={engine} />}
+        {engine && !clean && <Hud engine={engine} />}
       </div>
-      {camMode === 'side' && <CameraSide />}
-      {camMode === 'float' && <CameraFloat />}
+      {engine && !clean && <CountdownSide engine={engine} />}
+      {!clean && camMode === 'side' && <CameraSide />}
+      {!clean && camMode === 'float' && <CameraFloat />}
     </div>
   )
 }
 
 /** The clip itself, with tap to play, pinch or wheel to zoom, and drag to pan. */
-function ClipPicture({ clip, src, engine, videoRef }: Omit<Props, 'camMode'>) {
+function ClipPicture({ clip, src, engine, videoRef }: Omit<Props, 'camMode' | 'clean'>) {
   const frameRef = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef({ moved: false, pinch: 0, startZoom: 1 })
 
-  // The picture transform is written directly so panning stays smooth.
   useEffect(() => {
     if (!engine) return
     const apply = () => {
@@ -49,7 +51,6 @@ function ClipPicture({ clip, src, engine, videoRef }: Omit<Props, 'camMode'>) {
     return engine.store.subscribe(apply)
   }, [engine])
 
-  // Wheel zoom needs a non-passive listener to stop the page scrolling.
   useEffect(() => {
     const view = frameRef.current?.parentElement
     if (!engine || !view) return
@@ -95,7 +96,6 @@ function ClipPicture({ clip, src, engine, videoRef }: Omit<Props, 'camMode'>) {
       engine.setView(zoomAt(engine.state, zoom, u, v))
       return
     }
-    // A few pixels of wobble is still a tap.
     if (!gesture.current.moved && Math.hypot(dx, dy) < 6) return
     gesture.current.moved = true
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -123,7 +123,7 @@ function ClipPicture({ clip, src, engine, videoRef }: Omit<Props, 'camMode'>) {
           ref={videoRef}
           className="pl-video"
           src={src}
-          poster={clip.posterUrl}
+          poster={clip.posterUrl || undefined}
           playsInline
           preload="auto"
           disableRemotePlayback
@@ -133,43 +133,71 @@ function ClipPicture({ clip, src, engine, videoRef }: Omit<Props, 'camMode'>) {
   )
 }
 
-/** Everything the dancer needs to read from across the room. */
+/** Subtle Tela badges over the top of the video frame. */
 function Hud({ engine }: { engine: Engine }) {
   const speed = useEngine(engine, (s) => s.speed)
   const mirror = useEngine(engine, (s) => s.mirror)
   const reps = useEngine(engine, (s) => s.reps)
   const looping = useEngine(engine, (s) => s.loopOn && s.range !== null)
-  const countdown = useEngine(engine, (s) => s.countdown)
   const flash = useEngine(engine, (s) => s.flash)
 
   return (
     <div className="pl-hud">
       <div className="pl-hud-corner pl-hud-start">
-        {/* A flipped partner clip swaps left and right hands, so it always says so. */}
-        {mirror && <span className="pl-badge">Mirrored</span>}
+        {mirror && (
+          <span className="pl-badge pl-badge-mirror">
+            <MirrorIcon />
+            Mirrored
+          </span>
+        )}
       </div>
       <div className="pl-hud-corner pl-hud-end">
-        {speed !== 1 && <span className="pl-badge pl-badge-big">{formatSpeed(speed)}</span>}
+        {speed !== 1 && <span className="pl-badge pl-badge-speed">{formatSpeed(speed)}</span>}
         {looping && reps > 0 && (
           <span className="pl-badge pl-badge-loop" aria-label={`${reps} repeats`}>
             ×{reps}
           </span>
         )}
       </div>
-      {countdown !== null ? (
-        <div className="pl-count" key={`count-${countdown}`}>
-          {countdown}
+      {flash && (
+        <div className="pl-flash" key={flash.key}>
+          {flash.text}
         </div>
-      ) : (
-        flash && (
-          <div className="pl-flash" key={flash.key}>
-            {flash.text}
-          </div>
-        )
       )}
       <div className="visually-hidden" aria-live="polite">
-        {countdown === null ? flash?.text : ''}
+        {flash?.text ?? ''}
       </div>
+    </div>
+  )
+}
+
+/** Countdown ring beside the clip on desktop so the dancers' feet stay unobstructed. */
+function CountdownSide({ engine }: { engine: Engine }) {
+  const countdown = useEngine(engine, (s) => s.countdown)
+  const speed = useEngine(engine, (s) => s.speed)
+  if (countdown === null) return null
+  return (
+    <div className="pl-countdown" role="status" aria-live="polite">
+      <span className="pl-ring">
+        <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+          <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+          <circle
+            cx="20"
+            cy="20"
+            r="17"
+            fill="none"
+            stroke="var(--loop)"
+            strokeWidth="3"
+            strokeDasharray="107"
+            strokeDashoffset="44"
+            strokeLinecap="round"
+          />
+        </svg>
+        {countdown}
+      </span>
+      <span>
+        Next repeat in {countdown} s at {formatSpeed(speed)}
+      </span>
     </div>
   )
 }

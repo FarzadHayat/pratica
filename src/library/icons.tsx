@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { PracticeStatus } from '../../shared/types'
 
 function Icon({ children, filled = false }: { children: ReactNode; filled?: boolean }) {
   return (
@@ -6,7 +7,7 @@ function Icon({ children, filled = false }: { children: ReactNode; filled?: bool
       viewBox="0 0 24 24"
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -19,17 +20,30 @@ function Icon({ children, filled = false }: { children: ReactNode; filled?: bool
 
 export const SearchIcon = () => (
   <Icon>
-    <circle cx="11" cy="11" r="6.5" />
-    <path d="m20 20-4.2-4.2" />
+    <circle cx="11" cy="11" r="7" />
+    <path d="m21 21-4.5-4.5" />
+  </Icon>
+)
+
+export const PlusIcon = () => (
+  <Icon>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+)
+
+export const GridIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="7" height="18" rx="1.5" />
+    <rect x="14" y="3" width="7" height="18" rx="1.5" />
   </Icon>
 )
 
 export const SyncIcon = () => (
   <Icon>
-    <path d="M20 11a8 8 0 0 0-14.6-4.5L4 8" />
-    <path d="M4 4v4h4" />
-    <path d="M4 13a8 8 0 0 0 14.6 4.5L20 16" />
-    <path d="M20 20v-4h-4" />
+    <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+    <path d="M4 3v5h5" />
+    <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+    <path d="M20 21v-5h-5" />
   </Icon>
 )
 
@@ -41,23 +55,21 @@ export const SourcesIcon = () => (
 
 export const PhoneIcon = () => (
   <Icon>
-    <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+    <rect x="6" y="2" width="12" height="20" rx="2.5" />
     <path d="M11 18h2" />
   </Icon>
 )
 
-/** A strip of spike tape: empty when off, filled when the clip is up next. */
+/** Star for Practise next: outline when off, filled when queued. */
 export const NextIcon = ({ on }: { on: boolean }) => (
   <Icon filled={on}>
-    <path d="M7 3.5h10v17l-5-4-5 4z" />
+    <path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" />
   </Icon>
 )
 
 export const MoreIcon = () => (
-  <Icon filled>
-    <circle cx="12" cy="5" r="1.4" />
-    <circle cx="12" cy="12" r="1.4" />
-    <circle cx="12" cy="19" r="1.4" />
+  <Icon>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />
   </Icon>
 )
 
@@ -99,9 +111,8 @@ export const WarningIcon = () => (
 /** Kept on this device: an arrow down into a tray. */
 export const SavedIcon = () => (
   <Icon>
-    <path d="M12 4v10" />
-    <path d="m7.5 9.5 4.5 4.5 4.5-4.5" />
-    <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+    <path d="M12 3v11M7 9l5 5 5-5" />
+    <path d="M4 17v3h16v-3" />
   </Icon>
 )
 
@@ -116,3 +127,28 @@ export const OfflineIcon = () => (
     <path d="m3 3 18 18" />
   </Icon>
 )
+
+/** Tela's three geometric practice-state glyphs: dashed ring, half disc, filled check disc. */
+export const StatusGlyph = ({ status }: { status: PracticeStatus }) => {
+  if (status === 'got-it') {
+    return (
+      <svg viewBox="0 0 24 24" className="tela-glyph" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="10" fill="currentColor" />
+        <path d="M7.5 12.5l3 3L16.5 9" fill="none" stroke="var(--room)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (status === 'drilling') {
+    return (
+      <svg viewBox="0 0 24 24" className="tela-glyph" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
+        <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="tela-glyph" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3.1" strokeLinecap="round" />
+    </svg>
+  )
+}

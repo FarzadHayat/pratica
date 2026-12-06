@@ -1,134 +1,243 @@
 /*
-  Library screen: a contact sheet of posters pinned to the studio wall. Everything here is prefixed lib-.
-  styles.css loads after this file, so a rule that changes a shared class (btn, field, chip, dialog.sheet)
-  needs one more class than the shared rule to win.
+  Tela Library.
+  A contact sheet of tall frames, one collection per sideways-scrolling strip.
+  The room behind the strip takes a deep, quiet glow of the focused clip's own colour.
 */
 
 .lib {
   min-block-size: 100dvh;
-  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
-  padding-block-end: max(2.5rem, env(safe-area-inset-bottom, 0px));
+  background: radial-gradient(560px 620px at 32% 340px, var(--glow), transparent 72%), var(--room);
+  padding-inline: var(--gutter);
+  padding-block-start: env(safe-area-inset-top, 0px);
+  padding-block-end: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  transition: background-color 280ms var(--ease-out);
+}
+
+@media (min-width: 48rem) {
+  .lib {
+    padding-block-end: 4rem;
+  }
+}
+
+.lib[data-dropping] {
+  outline: 2px dashed var(--loop);
+  outline-offset: -8px;
 }
 
 /* Header */
 
 .lib-header {
-  container: lib-header / inline-size;
   display: grid;
   grid-template:
     'mark actions' auto
-    'search search' auto / minmax(0, 1fr) auto;
+    'nav nav' auto / auto 1fr;
   align-items: center;
-  gap: 0.6rem 0.75rem;
-  padding-block: max(0.9rem, env(safe-area-inset-top, 0px)) 0.75rem;
+  gap: 0.25rem 1rem;
+  min-block-size: 3.75rem;
+  padding-block: 0.5rem 0.25rem;
 }
 
 .lib-wordmark {
   grid-area: mark;
-  font-size: var(--step-3);
-  font-stretch: 75%;
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  font-size: var(--t4);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--chalk);
 }
 
-.lib-search {
-  grid-area: search;
-  position: relative;
-  min-inline-size: 0;
+.lib-nav {
+  grid-area: nav;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 0.15rem var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
 }
 
-.lib-search svg {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0.7rem;
-  margin-block: auto;
-  inline-size: 1.1rem;
-  block-size: 1.1rem;
-  color: var(--chalk-faint);
-  pointer-events: none;
+.lib-nav-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-block-size: var(--target-size);
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--t3);
+  font-weight: 500;
+  cursor: pointer;
+  flex: none;
 }
 
-.lib-search .field {
-  padding-inline-start: 2.3rem;
-  background: var(--floor-raised);
+.lib-nav-item:hover {
+  color: var(--chalk);
 }
 
-.lib-search .field::-webkit-search-cancel-button {
-  filter: invert(1);
-  opacity: 0.6;
+.lib-nav-item[aria-current='page'] {
+  color: var(--chalk);
+}
+
+.lib-nav-num {
+  font-size: var(--t1);
+  opacity: 0.8;
 }
 
 .lib-actions {
   grid-area: actions;
   display: flex;
-  gap: 0.4rem;
-}
-
-.lib-actions .btn {
-  text-decoration: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  min-inline-size: 0;
 }
 
 .lib-offline {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
-  font-size: var(--step--1);
-  font-weight: 600;
-  color: var(--chalk-dim);
+  gap: 0.4rem;
+  color: var(--ink-2);
+  font-size: var(--t2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lib-offline:empty {
+  display: none;
 }
 
 .lib-offline svg {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+}
+
+.lib-search {
+  display: none;
+  position: relative;
+}
+
+.lib-search[data-open] {
+  display: block;
+  position: fixed;
+  inset-block-start: calc(3.75rem + env(safe-area-inset-top, 0px));
+  inset-inline: var(--gutter);
+  z-index: 20;
+  background: var(--room);
+  border-radius: var(--radius-m);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+
+.lib-search svg {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  inset-block-start: 50%;
   inline-size: 1.15rem;
   block-size: 1.15rem;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
 }
 
-/* On a narrow phone the three actions keep their names for screen readers and show icons only. */
-@media (max-width: 26rem) {
-  .lib-actions .btn {
-    padding: 0;
-    inline-size: var(--target-size);
-  }
-
-  .lib-actions .btn span {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+.lib-search .field {
+  padding-inline-start: 2.5rem;
 }
 
-@media (min-width: 44rem) {
+.lib-add-btn span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.lib-add-btn {
+  padding: 0;
+  inline-size: var(--target-size);
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-2);
+}
+
+.lib-add-btn:hover {
+  background: var(--raise);
+  color: var(--chalk);
+}
+
+@media (min-width: 48rem) {
   .lib-header {
-    grid-template: 'mark search actions' auto / auto minmax(0, 26rem) auto;
-    justify-content: space-between;
-    gap: 1.25rem;
+    grid-template: 'mark nav actions' auto / auto minmax(0, 1fr) auto;
+    gap: 1.5rem;
+    min-block-size: 4.5rem;
+    padding-block: 0.5rem;
   }
 
-  .lib-search {
-    inline-size: 100%;
-    justify-self: center;
+  .lib-wordmark {
+    font-size: var(--t3);
+  }
+
+  .lib-nav {
+    margin-inline: 0;
+    padding: 0;
+    gap: 0.5rem;
+  }
+
+  .lib-mobile-search-btn {
+    display: none;
+  }
+
+  .lib-search,
+  .lib-search[data-open] {
+    display: block;
+    position: relative;
+    inset: auto;
+    inline-size: 15rem;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .lib-add-btn {
+    inline-size: auto;
+    padding: 0 1rem;
+    background: var(--chalk);
+    border-color: var(--chalk);
+    color: var(--room);
+    font-weight: 600;
+  }
+
+  .lib-add-btn:hover {
+    background: color-mix(in oklab, var(--chalk) 90%, white);
+    color: var(--room);
+  }
+
+  .lib-add-btn span {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
   }
 }
 
-/* Sync status bar. Always in the page so screen readers hear it change; takes no room when idle. */
+/* Sync & batch status bar */
 
 .lib-sync {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  font-size: var(--step--1);
-  font-weight: 550;
+  font-size: var(--t2);
+  font-weight: 500;
 }
 
 .lib-sync:not([data-kind='idle']) {
   min-block-size: 2.5rem;
   margin-block-end: 0.75rem;
-  padding: 0.3rem 0.4rem 0.3rem 0.85rem;
+  padding: 0.3rem 0.5rem 0.3rem 0.85rem;
   border-radius: var(--radius-m);
-  background: var(--floor-raised);
+  background: var(--raise);
 }
 
 .lib-sync-text {
@@ -137,24 +246,24 @@
 }
 
 .lib-sync[data-kind='finished'] {
-  color: var(--you);
+  color: var(--loop);
 }
 
 .lib-sync[data-kind='error'] {
-  background: var(--tape-soft);
+  background: var(--danger-soft);
 }
 
 .lib-sync > svg {
   flex: none;
   inline-size: 1.15rem;
   block-size: 1.15rem;
-  color: var(--tape);
+  color: var(--danger);
 }
 
 .lib-sync progress {
   flex: 1 1 4rem;
   max-inline-size: 12rem;
-  block-size: 0.375rem;
+  block-size: 0.3rem;
   appearance: none;
   border: 0;
   border-radius: 999px;
@@ -167,12 +276,12 @@
 }
 
 .lib-sync progress::-webkit-progress-value {
-  background: var(--chalk);
+  background: var(--loop);
   border-radius: 999px;
 }
 
 .lib-sync progress::-moz-progress-bar {
-  background: var(--chalk);
+  background: var(--loop);
   border-radius: 999px;
 }
 
@@ -183,59 +292,17 @@
   margin-block-end: 0.75rem;
   padding: 0.6rem 0.85rem;
   border-radius: var(--radius-m);
-  background: var(--tape-soft);
+  background: var(--danger-soft);
 }
 
 .lib-load-error svg {
   flex: none;
   inline-size: 1.15rem;
   block-size: 1.15rem;
-  color: var(--tape);
+  color: var(--danger);
 }
 
-/* Filter chips: one row that scrolls sideways and bleeds to the screen edge. */
-
-.lib-chips {
-  /* Holds the visually hidden text inside the chips, so it scrolls with them. */
-  position: relative;
-  display: flex;
-  gap: 1.5rem;
-  margin-inline: calc(-1 * var(--gutter));
-  padding: 3px var(--gutter);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: var(--gutter);
-  scrollbar-width: none;
-}
-
-.lib-chip-set {
-  display: flex;
-  gap: 0.4rem;
-}
-
-.lib-chip-set + .lib-chip-set {
-  padding-inline-start: 1.5rem;
-  border-inline-start: 1px solid var(--line);
-}
-
-.lib-chips .chip {
-  flex: none;
-  scroll-snap-align: start;
-}
-
-.lib-chips .chip svg {
-  inline-size: 1.1em;
-  block-size: 1.1em;
-  flex: none;
-}
-
-.lib-chip-count {
-  font-weight: 500;
-  opacity: 0.7;
-}
-
-/* Count and sort */
+/* Collection header & filters */
 
 .lib-toolbar {
   display: flex;
@@ -243,88 +310,218 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  margin-block: 0.9rem 0.75rem;
+  margin-block: 0.25rem 0.75rem;
 }
 
 .lib-toolbar-start {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem 0.75rem;
+  align-items: baseline;
+  gap: 0.5rem 0.9rem;
 }
 
-.lib-keep-size {
-  font-size: var(--step--1);
+.lib-heading {
+  display: none;
+  font-size: var(--t5);
   font-weight: 500;
-  opacity: 0.7;
-}
-
-.lib-batch progress::-webkit-progress-value {
-  background: var(--you);
-}
-
-.lib-batch progress::-moz-progress-bar {
-  background: var(--you);
+  letter-spacing: -0.015em;
 }
 
 .lib-count {
-  font-family: var(--font-display);
-  font-stretch: 85%;
-  font-size: var(--step-1);
-  font-weight: 600;
+  display: none;
+  color: var(--ink-3);
+  font-size: var(--t2);
 }
 
-.lib-sort {
+@media (min-width: 48rem) {
+  .lib-heading {
+    display: block;
+  }
+
+  .lib-count {
+    display: inline;
+    font-size: var(--t3);
+  }
+}
+
+.lib-toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  max-inline-size: 100%;
+}
+
+.lib-filters {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  color: var(--chalk-dim);
-  font-size: var(--step--1);
+  gap: 0.25rem;
+  overflow-x: auto;
+  max-inline-size: 100%;
+  scrollbar-width: none;
+}
+
+.lib-filters .chip svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+
+.lib-vsep {
+  display: none;
+  inline-size: 1px;
+  block-size: 1.5rem;
+  margin-inline: 0.35rem;
+  background: var(--line);
+  flex: none;
+}
+
+.lib-chip-desk {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .lib-vsep {
+    display: inline-block;
+  }
+
+  .lib-chip-desk {
+    display: inline-flex;
+  }
+}
+
+.lib-chip-count,
+.lib-keep-size {
+  font-size: var(--t1);
+  opacity: 0.78;
+}
+
+.lib-keep-btn {
+  align-self: center;
 }
 
 .lib-sort .field {
   inline-size: auto;
-  padding-block: 0.25em;
-  background: transparent;
+  border-color: transparent;
+  color: var(--ink-3);
+  padding-inline: 0.5rem;
 }
 
-/* The wall of posters */
+.lib-sort .field:hover {
+  color: var(--chalk);
+}
 
-.lib-grid {
+/* Tall 9:16 contact-sheet reel strips */
+
+.lib-strip {
+  display: flex;
+  gap: 1rem;
+  margin-block: 0;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 0.35rem var(--gutter) 0.75rem;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+}
+
+.lib-strip .lib-tile {
+  flex: none;
+  inline-size: min(15.5rem, calc(100vw - 5.25rem));
+  scroll-snap-align: start;
+}
+
+@media (min-width: 48rem) {
+  .lib-strip {
+    scroll-snap-type: x proximity;
+  }
+
+  .lib-strip .lib-tile {
+    inline-size: 15.5rem;
+  }
+}
+
+/* Wrapping grid when searching or filtering a single status/queue */
+
+.lib-grid-wrap {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
-  gap: 1.25rem 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(10.5rem, 100%), 1fr));
+  gap: 1.5rem 1rem;
   margin: 0;
-  padding: 0;
+  padding: 0.35rem 0 0;
   list-style: none;
 }
 
-@media (min-width: 30rem) {
-  .lib-grid {
-    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+@media (min-width: 48rem) {
+  .lib-grid-wrap {
+    grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
   }
 }
 
-@media (min-width: 60rem) {
-  .lib-grid {
-    grid-template-columns: repeat(auto-fill, minmax(11.875rem, 1fr));
-    gap: 1.75rem 1rem;
-  }
+/* Secondary collection rows below the active strip */
+
+.lib-row-first {
+  margin-block-start: 0.25rem;
 }
+
+.lib-next-row {
+  margin-block-start: 2rem;
+}
+
+.lib-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+
+.lib-row-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.85rem;
+  color: var(--chalk);
+}
+
+.lib-row-open {
+  min-block-size: 32px;
+  padding-inline: 0.65rem;
+  font-size: var(--t2);
+  color: var(--ink-3);
+}
+
+.lib-row-title h3 {
+  font-size: var(--t4);
+  font-weight: 500;
+}
+
+.lib-row-title:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.lib-row-count {
+  font-size: var(--t2);
+  color: var(--ink-3);
+}
+
+/* Tile & Tela poster marks */
 
 .lib-tile {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.7rem;
   min-inline-size: 0;
 }
 
 .lib-poster {
   position: relative;
   aspect-ratio: 9 / 16;
-  border-radius: var(--radius-m);
-  background: var(--floor-raised);
+  border-radius: var(--radius-s);
+  background: var(--raise);
   overflow: hidden;
 }
 
@@ -347,42 +544,82 @@
 
 .lib-tile[data-removed] .lib-poster img,
 .lib-tile[data-unavailable] .lib-poster img {
-  filter: grayscale(0.85) brightness(0.7);
+  filter: grayscale(0.85) brightness(0.68);
 }
 
-/* Kept on this device. A shape on the poster, with its name for screen readers. */
-.lib-saved {
+.lib-marks {
   position: absolute;
-  inset-block-end: 0.4rem;
-  inset-inline-start: 0.4rem;
-  display: grid;
-  place-items: center;
-  padding: 0.2em;
-  border-radius: var(--radius-s);
-  background: rgb(10 6 16 / 0.78);
-  color: var(--you);
+  inset: 0.5rem 0.5rem auto 0.5rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.35rem;
+  pointer-events: none;
+  z-index: 2;
 }
 
-.lib-saved svg {
-  inline-size: 1.05rem;
-  block-size: 1.05rem;
+.lib-flags {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  pointer-events: auto;
 }
 
-.lib-duration {
-  position: absolute;
-  inset-block-end: 0.4rem;
-  inset-inline-end: 0.4rem;
-  padding: 0.05em 0.45em;
+/* Solid room plates sitting cleanly over the video poster */
+.tela-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  block-size: 2rem;
+  padding: 0 0.7rem 0 0.5rem;
+  border: 0;
   border-radius: var(--radius-s);
-  background: rgb(10 6 16 / 0.78);
-  font-size: var(--step--1);
+  background: var(--room);
+  color: var(--ink-2);
+  font-size: var(--t2);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.tela-tag[data-status='drilling'] {
+  color: var(--loop);
+  font-weight: 500;
+}
+
+.tela-tag[data-status='got-it'] {
+  color: var(--chalk);
   font-weight: 600;
+}
+
+.tela-glyph,
+.tela-tag svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+
+.tela-flag {
+  inline-size: 2rem;
+  padding: 0;
+  justify-content: center;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.tela-flag:hover,
+.tela-flag[aria-pressed='true'] {
+  color: var(--chalk);
+}
+
+.lib-saved {
+  color: var(--chalk);
+  cursor: default;
 }
 
 .lib-tile-text {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.25rem;
   min-inline-size: 0;
 }
 
@@ -393,12 +630,13 @@
   line-clamp: 2;
   overflow: hidden;
   color: var(--chalk);
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: var(--t2);
+  font-weight: 400;
+  line-height: 1.4;
+  min-block-size: 2.8em;
   text-decoration: none;
 }
 
-/* The title link stretches over the whole tile, so the poster and text are one target. */
 .lib-tile-link::after {
   content: '';
   position: absolute;
@@ -412,7 +650,7 @@
 
 .lib-tile-link:focus-visible::after {
   outline: 2px solid var(--chalk);
-  outline-offset: 3px;
+  outline-offset: 4px;
 }
 
 @media (hover: hover) {
@@ -425,12 +663,10 @@
 
 .lib-tile-meta {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 0.1rem 0.6rem;
-  font-size: var(--step--1);
-  color: var(--chalk-dim);
+  gap: 0.75rem;
+  font-size: var(--t1);
+  color: var(--ink-2);
 }
 
 .lib-author {
@@ -440,40 +676,29 @@
   white-space: nowrap;
 }
 
+.lib-sections-count {
+  white-space: nowrap;
+  flex: none;
+}
+
+.lib-duration {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  flex: none;
+}
+
 .lib-removed {
-  font-size: var(--step--1);
-  color: var(--chalk-faint);
+  font-size: var(--t1);
+  color: var(--ink-3);
   font-style: italic;
-}
-
-/* The two buttons sit on the poster corners, above the stretched link. */
-.lib-tile .lib-tile-btn {
-  position: absolute;
-  inset-block-start: 0.35rem;
-  z-index: 1;
-  border-color: transparent;
-  background: rgb(10 6 16 / 0.72);
-}
-
-.lib-tile .lib-tile-btn:not([aria-pressed='true']):hover {
-  background: rgb(10 6 16 / 0.9);
-  border-color: var(--line-strong);
-}
-
-.lib-queue {
-  inset-inline-start: 0.35rem;
-}
-
-.lib-menu-btn {
-  inset-inline-end: 0.35rem;
 }
 
 .lib-rename {
   position: relative;
-  z-index: 1;
+  z-index: 3;
 }
 
-/* Tile menu: a popover tethered to its button. */
+/* Tile popover menu */
 
 .lib-menu {
   inset: auto;
@@ -485,12 +710,11 @@
   padding: 0.35rem;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
-  background: var(--floor-high);
+  background: color-mix(in oklab, var(--chalk) 12%, var(--room));
   color: var(--chalk);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
 }
 
-/* Without anchor positioning the menu becomes a sheet at the bottom of the screen. */
 @supports not (position-area: block-end) {
   .lib-menu {
     position: fixed;
@@ -511,13 +735,13 @@
   border-radius: var(--radius-s);
   background: transparent;
   color: var(--chalk);
-  font-weight: 550;
+  font-weight: 500;
   text-align: start;
   cursor: pointer;
 }
 
 .lib-menu-item:hover {
-  background: var(--line);
+  background: var(--raise);
 }
 
 .lib-menu-item svg {
@@ -528,24 +752,68 @@
 
 .lib-menu-item .status {
   flex: 1;
-  font-size: var(--step-0);
 }
 
 .lib-menu-group {
   margin-block: 0.35rem;
   padding-block: 0.35rem;
-  border-block: 1px solid var(--line-strong);
+  border-block: 1px solid var(--line);
 }
 
 .lib-menu-label {
   display: block;
   padding: 0.15rem 0.6rem 0.25rem;
-  font-size: var(--step--1);
-  color: var(--chalk-dim);
+  font-size: var(--t1);
+  color: var(--ink-3);
 }
 
 .lib-menu-delete {
-  color: var(--tape);
+  color: var(--danger);
+}
+
+/* Phone bottom tab bar */
+
+.lib-tabbar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 15;
+  display: flex;
+  justify-content: space-around;
+  padding: 0.35rem 0.5rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+  background: var(--room);
+  border-block-start: 1px solid var(--line);
+}
+
+.lib-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-inline-size: 5.5rem;
+  min-block-size: 3.25rem;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--t1);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.lib-tab[aria-current='page'] {
+  color: var(--chalk);
+}
+
+.lib-tab svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+@media (min-width: 48rem) {
+  .lib-tabbar {
+    display: none;
+  }
 }
 
 /* Empty states */
@@ -559,8 +827,8 @@
 }
 
 .lib-empty h2 {
-  font-size: clamp(var(--step-2), 6vw, var(--step-3));
-  max-inline-size: 14ch;
+  font-size: clamp(var(--t4), 5vw, var(--t5));
+  max-inline-size: 16ch;
 }
 
 .lib-empty-actions {
@@ -572,10 +840,9 @@
 
 .lib-empty-actions .btn {
   min-block-size: 2.75rem;
-  padding-inline: 1.1em;
+  padding-inline: 1.15rem;
 }
 
-/* Three empty frames waiting on the wall. */
 .lib-empty-frames {
   display: flex;
   align-items: flex-end;
@@ -592,7 +859,7 @@
 .lib-empty-frames span:nth-child(2) {
   inline-size: 4rem;
   border-style: solid;
-  border-color: var(--chalk-faint);
+  border-color: var(--ink-3);
 }
 
 /* Confirm dialog */
@@ -602,7 +869,7 @@ dialog.sheet.lib-confirm {
 }
 
 .lib-confirm-body {
-  color: var(--chalk-dim);
+  color: var(--ink-2);
 }
 
 .lib-confirm-actions {
@@ -613,7 +880,7 @@ dialog.sheet.lib-confirm {
   margin-block-start: 1.5rem;
 }
 
-/* Sources dialog */
+/* Sources & Add videos dialogs */
 
 .lib-sources {
   container: lib-sources / inline-size;
@@ -627,7 +894,7 @@ dialog.sheet.lib-confirm {
 }
 
 .lib-sources h2 {
-  font-size: var(--step-1);
+  font-size: var(--t3);
 }
 
 .lib-source-list {
@@ -655,16 +922,16 @@ dialog.sheet.lib-confirm {
 }
 
 .lib-source-name {
-  font-size: var(--step-1);
-  font-weight: 600;
+  font-size: var(--t3);
+  font-weight: 500;
 }
 
 .lib-source-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1rem;
-  font-size: var(--step--1);
-  color: var(--chalk-dim);
+  font-size: var(--t2);
+  color: var(--ink-2);
 }
 
 .lib-source-actions {
@@ -674,7 +941,7 @@ dialog.sheet.lib-confirm {
 
 .lib-source-confirm p {
   flex: 1 1 12rem;
-  color: var(--chalk-dim);
+  color: var(--ink-2);
 }
 
 .lib-source-confirm strong {
@@ -710,13 +977,13 @@ dialog.sheet.lib-confirm {
   padding: 0.5rem 0.8rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
 }
 
 .lib-kind-option:has(input:checked) {
   border-color: var(--chalk);
-  background: var(--floor-high);
+  background: var(--raise);
 }
 
 .lib-kind-option:has(input:focus-visible) {
@@ -737,8 +1004,8 @@ dialog.sheet.lib-confirm {
 }
 
 .lib-help {
-  font-size: var(--step--1);
-  color: var(--chalk-dim);
+  font-size: var(--t2);
+  color: var(--ink-2);
 }
 
 .lib-form-row {
@@ -747,13 +1014,13 @@ dialog.sheet.lib-confirm {
 }
 
 .lib-form-row label {
-  font-size: var(--step--1);
-  font-weight: 600;
-  color: var(--chalk-dim);
+  font-size: var(--t2);
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 .lib-form-row .field[aria-invalid='true'] {
-  border-color: var(--tape);
+  border-color: var(--danger);
 }
 
 .lib-field-error,
@@ -761,11 +1028,11 @@ dialog.sheet.lib-confirm {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  font-size: var(--step--1);
+  font-size: var(--t2);
 }
 
 .lib-field-error {
-  color: var(--tape);
+  color: var(--danger);
 }
 
 .lib-field-error svg,
@@ -789,7 +1056,7 @@ dialog.sheet.lib-confirm {
 .lib-add .lib-add-submit {
   justify-self: start;
   min-block-size: 2.75rem;
-  padding-inline: 1.2em;
+  padding-inline: 1.2rem;
 }
 
 .lib-settings {
@@ -800,11 +1067,6 @@ dialog.sheet.lib-confirm {
   border-block-start: 1px solid var(--line);
 }
 
-.lib[data-dropping] {
-  outline: 2px dashed var(--you);
-  outline-offset: -8px;
-}
-
 .lib-local-actions {
   display: flex;
   flex-wrap: wrap;
@@ -813,8 +1075,8 @@ dialog.sheet.lib-confirm {
 }
 
 .lib-ext-ready {
-  font-size: var(--step--1);
-  color: var(--you);
+  font-size: var(--t2);
+  color: var(--loop);
 }
 
 .lib-ext-steps {
@@ -822,13 +1084,13 @@ dialog.sheet.lib-confirm {
   padding-inline-start: 1.25rem;
   display: grid;
   gap: 0.45rem;
-  font-size: var(--step--1);
-  color: var(--chalk-dim);
+  font-size: var(--t2);
+  color: var(--ink-2);
 }
 
 .lib-ext-steps code {
   padding: 0.05em 0.35em;
   border-radius: var(--radius-s);
-  background: var(--floor-high);
+  background: var(--raise-strong);
   color: var(--chalk);
 }
