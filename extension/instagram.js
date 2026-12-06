@@ -17,8 +17,12 @@
   }
 
   function shortcodeToMediaId(shortcode) {
+    // Some share links append a 28-character suffix, even to older, shorter codes.
+    const shareCode = /^([A-Za-z0-9_-]{1,11})[A-Za-z0-9_-]{28}$/.exec(shortcode)
+    const code = shareCode ? shareCode[1] : shortcode
+    if (!code || code.length > 11) return null
     let id = 0n
-    for (const ch of shortcode) {
+    for (const ch of code) {
       const idx = SHORTCODE_ALPHABET.indexOf(ch)
       if (idx === -1) return null
       id = id * 64n + BigInt(idx)
