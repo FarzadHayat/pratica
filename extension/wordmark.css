@@ -1,0 +1,16 @@
+@font-face {
+  font-family: 'Prática Wordmark';
+  src: url('./wordmark.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 650;
+  font-display: swap;
+}
+
+.wordmark {
+  font-family: 'Prática Wordmark', Georgia, serif;
+  font-size: var(--wordmark-size, 1.625rem);
+  font-style: italic;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}

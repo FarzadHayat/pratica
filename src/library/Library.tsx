@@ -39,6 +39,7 @@ import { LocalSourcesDialog } from './LocalSourcesDialog'
 import { SourcesDialog } from './SourcesDialog'
 import { useSync } from './useSync'
 import './library.css'
+import '../../extension/wordmark.css'
 
 const SCROLL_KEY = 'pratica.library.scroll'
 
@@ -246,7 +247,7 @@ export function Library() {
       )}
 
       <header className="lib-header">
-        <h1 className="lib-wordmark">Prática</h1>
+        <h1 className="lib-wordmark wordmark">Prática</h1>
 
         {hasClips && (
           <nav className="lib-nav" aria-label="Collections">

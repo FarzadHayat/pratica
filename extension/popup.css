@@ -34,11 +34,8 @@ body {
   justify-content: space-between;
 }
 
-h1 {
+.pop-head h1 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
 }
 
 .link {

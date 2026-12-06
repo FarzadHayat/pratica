@@ -39,9 +39,6 @@
 
 .lib-wordmark {
   grid-area: mark;
-  font-size: var(--t4);
-  font-weight: 600;
-  letter-spacing: -0.015em;
   color: var(--chalk);
 }
 
@@ -176,7 +173,7 @@
   }
 
   .lib-wordmark {
-    font-size: var(--t3);
+    --wordmark-size: 1.875rem;
   }
 
   .lib-nav {

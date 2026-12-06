@@ -14,7 +14,7 @@ function extensionDownload(): Plugin {
   const mtime = new Date(1980, 0, 1)
   const archive = () => {
     const files = readdirSync(directory, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile() && /\.(css|html|js|json|png)$/.test(entry.name))
+      .filter((entry) => entry.isFile() && /\.(css|html|js|json|png|txt|woff2)$/.test(entry.name))
       .map((entry) => relative(directory, join(entry.parentPath, entry.name)))
       .filter((file) => !file.split(/[\\/]/).some((part) => part.startsWith('.')))
       .sort()
@@ -33,6 +33,11 @@ function extensionDownload(): Plugin {
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName, source: archive() })
+      this.emitFile({
+        type: 'asset',
+        fileName: 'OFL-fraunces.txt',
+        source: readFileSync(join(directory, 'OFL-fraunces.txt')),
+      })
     },
   }
 }
