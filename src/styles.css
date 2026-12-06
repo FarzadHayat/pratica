@@ -16,11 +16,13 @@
   --floor-high: #332b40;
   --line: #40364f;
   --line-strong: #5d5170;
+  /* Outlines of things you type in or drag: needs 3:1 against the floor. */
+  --line-control: #776b8e;
   --stage: #000;
 
   --chalk: #f4eee6;
   --chalk-dim: #b3a8c0;
-  --chalk-faint: #85799a;
+  --chalk-faint: #9085a4;
 
   --tape: #ff5d73;
   --tape-ink: #2a0a10;
@@ -109,6 +111,15 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+/* iPhone zooms the page when a field under 16px takes focus. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
 }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
@@ -263,7 +274,7 @@ textarea {
   inline-size: 100%;
   min-block-size: var(--target-size);
   padding: 0.4em 0.7em;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-control);
   border-radius: var(--radius-m);
   background: var(--floor);
   color: var(--chalk);
@@ -282,7 +293,7 @@ input[type='range'].slider {
   --slider-track-size: 0.375rem;
   --slider-thumb-size: 1.25rem;
   --slider-fill: var(--chalk);
-  --slider-track: var(--line);
+  --slider-track: var(--line-control);
   --slider-progress: 50%;
   appearance: none;
   inline-size: 100%;

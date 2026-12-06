@@ -8,6 +8,7 @@ import {
   isFiltered,
   lastSyncedLabel,
   matchesSearch,
+  neighbourClip,
   parseView,
   relativeTime,
   sortClips,
@@ -140,6 +141,32 @@ describe('visibleClips', () => {
       clip('c', { duration: 20, status: 'drilling' }),
     ]
     expect(ids(visibleClips(clips, { ...DEFAULT_VIEW, show: 'drilling', sort: 'shortest' }))).toEqual(['c', 'a'])
+  })
+})
+
+describe('neighbourClip', () => {
+  const clips = [
+    clip('a', { duration: 40, status: 'drilling' }),
+    clip('b', { duration: 10, status: 'new' }),
+    clip('c', { duration: 20, status: 'drilling' }),
+    clip('d', { duration: 30, status: 'drilling' }),
+  ]
+  const view = { ...DEFAULT_VIEW, show: 'drilling' as const, sort: 'shortest' as const }
+
+  it('steps through the filtered list in the order shown, wrapping around', () => {
+    expect(neighbourClip(clips, view, 'c', 1)?.id).toBe('d')
+    expect(neighbourClip(clips, view, 'a', 1)?.id).toBe('c')
+    expect(neighbourClip(clips, view, 'c', -1)?.id).toBe('a')
+  })
+
+  it('steps through the whole library when the filter hides the current clip', () => {
+    expect(neighbourClip(clips, view, 'b', 1)?.id).toBe('c')
+  })
+
+  it('goes nowhere when there is no other clip or the clip is unknown', () => {
+    expect(neighbourClip([clips[0]], view, 'a', 1)).toBeNull()
+    expect(neighbourClip(clips, view, 'zzz', 1)).toBeNull()
+    expect(neighbourClip([], view, 'a', -1)).toBeNull()
   })
 })
 

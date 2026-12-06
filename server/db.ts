@@ -299,6 +299,12 @@ export function openStore(dataDir: string) {
       }
     },
 
+    /** Clips that are in the source right now. */
+    memberIds: (sourceId: string) =>
+      all<{ clip_id: string }>('SELECT clip_id FROM clip_sources WHERE source_id = ? AND removed_at IS NULL', sourceId).map(
+        (r) => r.clip_id,
+      ),
+
     /** Only call with a complete listing: clips of the source that are not in it leave the source. */
     markMissing(sourceId: string, seen: Set<string>) {
       const members = all<{ clip_id: string }>(

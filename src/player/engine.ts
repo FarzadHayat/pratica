@@ -160,7 +160,7 @@ export class Engine {
     if (this.video.ended || this.video.currentTime >= duration - this.frame) {
       this.video.currentTime = range?.start ?? 0
     }
-    void this.video.play().catch(() => {})
+    this.start()
   }
 
   pause() {
@@ -169,7 +169,7 @@ export class Engine {
   }
 
   seekTo(time: number) {
-    this.cancelCountdown()
+    this.resumeIfCounting()
     this.video.currentTime = clamp(time, 0, this.state.duration)
   }
 
@@ -180,7 +180,7 @@ export class Engine {
 
   /** Moves one frame while paused, for reading a hand change or a weight shift. */
   stepFrame(direction: 1 | -1) {
-    this.video.pause()
+    this.pause()
     this.seekTo(this.video.currentTime + direction * this.frame)
   }
 
@@ -225,15 +225,21 @@ export class Engine {
   // Loop
 
   setStart() {
-    const range = withStart(this.state.range, this.video.currentTime, this.state.duration)
-    this.set({ range, loopOn: true, reps: 0 })
+    const before = this.state.range
+    const range = withStart(before, this.video.currentTime, this.state.duration)
+    // A start past the old end is a different part, not an edit of the saved section.
+    const activeSectionId = before && range.end !== before.end ? null : this.state.activeSectionId
+    this.set({ range, activeSectionId, loopOn: true, reps: 0 })
     this.flash('Loop start')
   }
 
   /** Marks the end and jumps back so the loop starts playing straight away. */
   setEnd() {
-    const range = withEnd(this.state.range, this.video.currentTime, this.state.duration)
-    this.set({ range, loopOn: true, reps: 0 })
+    const before = this.state.range
+    const range = withEnd(before, this.video.currentTime, this.state.duration)
+    // Same as setStart: an end before the old start leaves the saved section alone.
+    const activeSectionId = before && range.start !== before.start ? null : this.state.activeSectionId
+    this.set({ range, activeSectionId, loopOn: true, reps: 0 })
     this.video.currentTime = range.start
     this.flash('Loop end')
   }
@@ -248,25 +254,25 @@ export class Engine {
     if (!range) return
     const next = nudgeRange(range, edge, delta, duration)
     this.set({ range: next, reps: 0 })
-    this.cancelCountdown()
+    this.resumeIfCounting()
     this.video.currentTime = edge === 'start' ? next.start : Math.max(next.start, next.end - 1)
   }
 
   clearRange() {
-    this.cancelCountdown()
+    this.resumeIfCounting()
     this.set({ range: null, activeSectionId: null, reps: 0 })
     this.flash('Whole clip')
   }
 
   toggleLoop() {
     const loopOn = !this.state.loopOn
-    this.cancelCountdown()
+    this.resumeIfCounting()
     this.set({ loopOn, reps: 0 })
     this.flash(loopOn ? 'Loop on' : 'Loop off')
   }
 
   setGap(gap: number) {
-    this.cancelCountdown()
+    this.resumeIfCounting()
     this.set({ gap })
   }
 
@@ -284,7 +290,7 @@ export class Engine {
     })
     this.video.currentTime = section.start
     this.flash(section.name)
-    void this.video.play().catch(() => {})
+    this.start()
   }
 
   stepSection(delta: 1 | -1) {
@@ -362,8 +368,33 @@ export class Engine {
     }, 1000)
   }
 
-  private cancelCountdown() {
+  /** Starts playback, and says so on screen when the browser will not allow it. */
+  private start() {
+    void this.video.play().catch((error: unknown) => {
+      // Only the autoplay block. A pause or seek interrupting play must stay silent.
+      if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') return
+      if (this.video.muted) {
+        this.flash('Click the screen to start')
+        return
+      }
+      // Browsers that block sound without a click usually still allow silent playback.
+      this.video.muted = true
+      this.flash('Sound off until you click the screen')
+      window.addEventListener('click', () => (this.video.muted = false), { once: true, signal: this.abort.signal })
+      void this.video.play().catch(() => this.flash('Click the screen to start'))
+    })
+  }
+
+  /** True when a countdown was running. */
+  private cancelCountdown(): boolean {
     window.clearInterval(this.countdownTimer)
-    if (this.state.countdown !== null) this.set({ countdown: null })
+    if (this.state.countdown === null) return false
+    this.set({ countdown: null })
+    return true
+  }
+
+  /** The pause between repeats counts as playing, so cutting it short carries on playing. */
+  private resumeIfCounting() {
+    if (this.cancelCountdown()) void this.video.play().catch(() => {})
   }
 }

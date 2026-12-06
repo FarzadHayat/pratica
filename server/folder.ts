@@ -1,19 +1,24 @@
 // Folder sources: finds video files under a folder. Files are only ever read.
 import { createHash } from 'node:crypto'
 import { open, readdir, stat } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import type { ClipRow, SourceRow, Store } from './db.ts'
 import type { Ingest } from './ingest.ts'
 
 const VIDEO = new Set(['.mp4', '.mov', '.m4v', '.webm', '.mkv'])
 const HEAD_BYTES = 1024 * 1024
 
-/** A sync problem with a message that is ready to show. `added` counts clips added before it happened. */
+/**
+ * A sync problem with a message that is ready to show. `added` counts clips added before it happened.
+ * `throttled` means Instagram is pushing back and should be left alone for a while.
+ */
 export class SyncError extends Error {
   added: number
-  constructor(message: string, added = 0) {
+  throttled: boolean
+  constructor(message: string, added = 0, throttled = false) {
     super(message)
     this.added = added
+    this.throttled = throttled
   }
 }
 
@@ -23,14 +28,32 @@ interface Found {
   mtime: number
 }
 
-async function walk(dir: string, out: Found[] = []): Promise<Found[]> {
-  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+/** Set when part of a folder could not be read, so the scan must not be trusted for removals. */
+interface Trouble {
+  partial: boolean
+}
+
+/** A file or folder that vanished mid-scan is a real removal. Anything else means the scan is incomplete. */
+function note(trouble: Trouble, err: unknown) {
+  if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') trouble.partial = true
+}
+
+/** `skip` is a folder to stay out of: Espelho's own data folder. */
+async function walk(dir: string, skip: string, trouble: Trouble, out: Found[] = []): Promise<Found[]> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch((err: unknown) => {
+    note(trouble, err)
+    return []
+  })
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (entry.name.startsWith('.')) continue
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) await walk(path, out)
-    else if (entry.isFile() && VIDEO.has(extname(entry.name).toLowerCase())) {
-      const info = await stat(path).catch(() => null)
+    if (entry.isDirectory()) {
+      if (path !== skip) await walk(path, skip, trouble, out)
+    } else if (entry.isFile() && VIDEO.has(extname(entry.name).toLowerCase())) {
+      const info = await stat(path).catch((err: unknown) => {
+        note(trouble, err)
+        return null
+      })
       if (info && info.size > 0) out.push({ path, size: info.size, mtime: info.mtimeMs })
     }
   }
@@ -59,13 +82,19 @@ export async function scanFolder(
   const root = await stat(source.location).catch(() => null)
   if (!root?.isDirectory()) throw new SyncError(`The folder for ${source.name} was not found. Nothing was removed.`)
 
-  const files = await walk(source.location)
+  const trouble: Trouble = { partial: false }
+  const files = await walk(source.location, resolve(store.dataDir), trouble)
   const seen = new Set<string>()
   const fresh: (Found & { id: string })[] = []
 
   for (const file of files) {
     const known = store.get<ClipRow>('SELECT * FROM clips WHERE path = ? AND size = ? AND mtime = ?', file.path, file.size, file.mtime)
-    const id = known?.id ?? (await fileClipId(file.path, file.size).catch(() => null))
+    const id =
+      known?.id ??
+      (await fileClipId(file.path, file.size).catch((err: unknown) => {
+        note(trouble, err)
+        return null
+      }))
     if (!id || seen.has(id) || store.isDeleted(id)) continue
     seen.add(id)
     if (known) continue
@@ -95,6 +124,8 @@ export async function scanFolder(
   }
 
   store.markSeen(source.id, seen)
+  // A subfolder that could not be read is not an empty one: its clips stay.
+  if (trouble.partial) throw new SyncError(`Part of ${source.name} could not be read. Nothing was removed.`, added)
   // An empty folder is more likely an unplugged drive than a cleared collection, so it removes nothing.
   if (seen.size > 0) store.markMissing(source.id, seen)
   store.touchSource(source.id)

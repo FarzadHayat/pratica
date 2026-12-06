@@ -58,6 +58,9 @@ export function Timeline({ engine, sections }: Props) {
             onClick={() => engine.activateSection(section)}
           >
             <span>{section.name}</span>
+            {section.status !== 'new' && (
+              <span className="visually-hidden">, {section.status === 'drilling' ? 'drilling' : 'got it'}</span>
+            )}
           </button>
         ))}
       </div>
@@ -117,9 +120,18 @@ interface HandleProps {
 
 /** One end of the loop. Drag it, or focus it and use the arrow keys. */
 function Handle({ engine, edge, time, left }: HandleProps) {
+  // The grip is drawn beside the edge, so the finger lands a little off it. Keeping that
+  // distance for the whole drag stops the edge jumping to the finger.
+  const grab = useRef(0)
+
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return
-    event.currentTarget.setPointerCapture(event.pointerId)
+    const handle = event.currentTarget
+    handle.setPointerCapture(event.pointerId)
+    const track = handle.parentElement!.getBoundingClientRect()
+    const { range, duration } = engine.state
+    grab.current =
+      range && track.width > 0 ? ((event.clientX - track.left) / track.width) * duration - range[edge] : 0
   }
 
   const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
@@ -128,7 +140,7 @@ function Handle({ engine, edge, time, left }: HandleProps) {
     const track = handle.parentElement!.getBoundingClientRect()
     const { range, duration } = engine.state
     if (!range || track.width === 0) return
-    const target = ((event.clientX - track.left) / track.width) * duration
+    const target = ((event.clientX - track.left) / track.width) * duration - grab.current
     engine.nudge(edge, target - range[edge])
   }
 

@@ -188,6 +188,11 @@ export function createApp(config: Config) {
       const folder = body.location.trim()
       if (!isAbsolute(folder) || !statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return bad(c, 'Folder not found')
       location = resolve(folder)
+      // Scanning our own files would turn every practice copy into a new clip.
+      const data = resolve(config.dataDir)
+      if (location === data || location.startsWith(data + sep)) {
+        return bad(c, 'That folder is where Espelho keeps its own files. Pick the folder your videos are in.')
+      }
     }
     if (store.get('SELECT 1 FROM sources WHERE location = ?', location)) return bad(c, 'That source is already added')
 

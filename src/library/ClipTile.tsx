@@ -140,7 +140,7 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
             {STATUS_LABEL[clip.status]}
           </span>
         </div>
-        {clip.removed && <span className="lib-removed">No longer saved</span>}
+        {clip.removed && <span className="lib-removed">No longer in your sources</span>}
       </div>
 
       <button

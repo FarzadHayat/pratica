@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 import type { Clip, PracticeStatus, Section } from '../../shared/types'
 import { formatTime } from '../lib/format'
 import { useLibrary } from '../lib/store'
@@ -43,6 +43,43 @@ function StatusPicker({
   )
 }
 
+interface NoteFieldProps {
+  id: string
+  rows: number
+  placeholder: string
+  value: string
+  onSave: (value: string) => void
+}
+
+/** A note that saves when the field is left, and also when it is taken off the page mid-typing. */
+function NoteField({ id, rows, placeholder, value, onSave }: NoteFieldProps) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const latest = useRef({ value, onSave })
+  latest.current = { value, onSave }
+
+  useEffect(() => {
+    // Held here because the ref is already empty when the cleanup runs.
+    const field = ref.current
+    return () => {
+      if (field && field.value !== latest.current.value) latest.current.onSave(field.value)
+    }
+  }, [])
+
+  return (
+    <textarea
+      ref={ref}
+      id={id}
+      className="field sec-note"
+      rows={rows}
+      placeholder={placeholder}
+      defaultValue={value}
+      onBlur={(event) => {
+        if (event.currentTarget.value !== value) onSave(event.currentTarget.value)
+      }}
+    />
+  )
+}
+
 interface Props {
   clip: Clip
   engine: Engine
@@ -57,6 +94,7 @@ export function SectionsPanel({ clip, engine, focusSectionId, onFocused, onClose
   const activeId = useEngine(engine, (s) => s.activeSectionId)
   const sections = sortedSections(clip.sections)
   const focusRef = useRef<HTMLInputElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!focusSectionId || !focusRef.current) return
@@ -65,19 +103,42 @@ export function SectionsPanel({ clip, engine, focusSectionId, onFocused, onClose
     onFocused()
   }, [focusSectionId, onFocused])
 
+  // Read at save time: a moved edge may have been saved since this was drawn, and each
+  // save sends the whole list.
+  const freshSections = () => useLibrary.getState().clips.find((c) => c.id === clip.id)?.sections ?? clip.sections
+
   const update = (id: string, patch: Partial<Section>) =>
-    void patchClip(clip.id, { sections: clip.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)) })
+    void patchClip(clip.id, { sections: freshSections().map((s) => (s.id === id ? { ...s, ...patch } : s)) })
 
   const remove = (id: string) => {
     if (id === activeId) engine.clearRange()
-    void patchClip(clip.id, { sections: clip.sections.filter((s) => s.id !== id) })
+    void patchClip(clip.id, { sections: freshSections().filter((s) => s.id !== id) })
+    // The delete button is about to go; keep focus inside the panel.
+    closeRef.current?.focus()
+  }
+
+  // On small screens the panel is a sheet over the controls, so Escape puts it away.
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+    if (!window.matchMedia('(max-width: 61.99rem)').matches) return
+    event.stopPropagation()
+    // Leaving the field first lets it save what was typed.
+    const focused = document.activeElement
+    if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) focused.blur()
+    onClose()
   }
 
   return (
-    <aside className="sec" aria-label="Sections and notes">
+    <aside className="sec" aria-label="Sections and notes" onKeyDown={onKeyDown}>
       <header className="sec-head">
         <h2>Sections</h2>
-        <button type="button" className="btn btn-icon btn-ghost" aria-label="Close sections" onClick={onClose}>
+        <button
+          ref={closeRef}
+          type="button"
+          className="btn btn-icon btn-ghost"
+          aria-label="Close sections"
+          onClick={onClose}
+        >
           <CloseIcon />
         </button>
       </header>
@@ -135,17 +196,12 @@ export function SectionsPanel({ clip, engine, focusSectionId, onFocused, onClose
                     <label className="visually-hidden" htmlFor={`note-${section.id}`}>
                       Note for {section.name}
                     </label>
-                    <textarea
+                    <NoteField
                       id={`note-${section.id}`}
-                      className="field sec-note"
                       rows={2}
                       placeholder="What to watch for"
-                      defaultValue={section.note}
-                      onBlur={(event) => {
-                        if (event.currentTarget.value !== section.note) {
-                          update(section.id, { note: event.currentTarget.value })
-                        }
-                      }}
+                      value={section.note}
+                      onSave={(note) => update(section.id, { note })}
                     />
                     <button type="button" className="btn btn-ghost sec-delete" onClick={() => remove(section.id)}>
                       <TrashIcon />
@@ -178,15 +234,12 @@ export function SectionsPanel({ clip, engine, focusSectionId, onFocused, onClose
         <label className="visually-hidden" htmlFor="clip-note">
           Notes on this clip
         </label>
-        <textarea
+        <NoteField
           id="clip-note"
-          className="field sec-note"
           rows={3}
           placeholder="Notes"
-          defaultValue={clip.note}
-          onBlur={(event) => {
-            if (event.currentTarget.value !== clip.note) void patchClip(clip.id, { note: event.currentTarget.value })
-          }}
+          value={clip.note}
+          onSave={(note) => void patchClip(clip.id, { note })}
         />
         {clip.permalink && (
           <a className="sec-link" href={clip.permalink} target="_blank" rel="noreferrer">

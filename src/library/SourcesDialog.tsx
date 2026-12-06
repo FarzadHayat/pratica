@@ -187,7 +187,7 @@ export function SourcesDialog({ initialKind, syncing, onSync, onClose }: Props) 
 
       <div className="lib-settings">
         <div className="lib-form-row">
-          <label htmlFor={`${id}-browser`}>Browser used for Instagram</label>
+          <label htmlFor={`${id}-browser`}>Browser where you are logged in to Instagram</label>
           <select
             id={`${id}-browser`}
             className="field"
@@ -212,13 +212,13 @@ export function SourcesDialog({ initialKind, syncing, onSync, onClose }: Props) 
         {settings && !settings.tools.galleryDl && (
           <p className="lib-warning">
             <WarningIcon />
-            gallery-dl is not installed, so Instagram sync is off
+            Instagram sync is off. Install gallery-dl on this computer to turn it on.
           </p>
         )}
         {settings && !settings.tools.ffmpeg && (
           <p className="lib-warning">
             <WarningIcon />
-            ffmpeg is not installed, so clips cannot be prepared
+            Clips cannot be prepared. Install ffmpeg on this computer.
           </p>
         )}
       </div>

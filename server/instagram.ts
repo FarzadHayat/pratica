@@ -1,7 +1,7 @@
 // Instagram sources: reads a saved collection with gallery-dl and downloads its videos.
 // Everything here is careful with the account: one run, no retries, stop at the first sign of trouble.
 import { spawn } from 'node:child_process'
-import { readdirSync, writeFileSync } from 'node:fs'
+import { readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { access, constants } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
 import type { SourceRow, Store } from './db.ts'
@@ -92,19 +92,36 @@ export function parseListing(stdout: string): { videos: ListedVideo[]; error: st
 
 const BROWSER_NAMES: Record<string, string> = { chromium: 'Chromium', chrome: 'Chrome', firefox: 'Firefox', brave: 'Brave' }
 
-/** Turns gallery-dl error output into what the dancer should do, or null if nothing alarming is in it. */
-export function explainTrouble(text: string, browser: string): string | null {
-  const name = BROWSER_NAMES[browser] ?? browser
+const browserName = (browser: string) => BROWSER_NAMES[browser] ?? browser
+
+interface Trouble {
+  /** What the dancer should do, ready to show. */
+  message: string
+  /** Instagram is pushing back, so syncing again right away would make it worse. */
+  throttled: boolean
+}
+
+function diagnose(text: string, browser: string): Trouble | null {
+  const name = browserName(browser)
   if (/\b429\b|too many requests|feedback_required|rate.?limit/i.test(text)) {
-    return 'Instagram is rate limiting. Wait a day before syncing again.'
+    return { message: 'Instagram is rate limiting. Wait a day before syncing again.', throttled: true }
   }
   if (/challenge|checkpoint/i.test(text)) {
-    return `Instagram wants to check it is you. Open Instagram in ${name} and follow the steps, then sync again.`
+    return { message: `Instagram wants to check it is you. Open Instagram in ${name} and follow the steps, then sync again.`, throttled: false }
   }
-  if (/accounts\/login|redirect to (login|home)|login_required|AuthRequired|AuthorizationError|AuthenticationError|credentials required|\b40[13]\b/i.test(text)) {
-    return `Instagram asked to log in again. Open Instagram in ${name}, then sync again.`
+  // 401 is Instagram's usual "please wait a few minutes", and only sometimes a real logout.
+  if (/\b401\b/.test(text)) {
+    return { message: `Instagram refused the request. Wait an hour, check you are still logged in to Instagram in ${name}, then sync again.`, throttled: true }
+  }
+  if (/accounts\/login|redirect to (login|home)|login_required|AuthRequired|AuthorizationError|AuthenticationError|credentials required|\b403\b/i.test(text)) {
+    return { message: `Instagram asked to log in again. Open Instagram in ${name}, then sync again.`, throttled: false }
   }
   return null
+}
+
+/** Turns gallery-dl error output into what the dancer should do, or null if nothing alarming is in it. */
+export function explainTrouble(text: string, browser: string): string | null {
+  return diagnose(text, browser)?.message ?? null
 }
 
 export interface InstagramContext {
@@ -142,15 +159,15 @@ function writeConfig(store: Store, skipStems: string[]): string {
 interface RunResult {
   code: number | null
   stdout: string
-  /** Plain-language reason the run was stopped or failed, if any. */
-  trouble: string | null
+  /** Why the run was stopped or failed, if a warning sign was seen. */
+  trouble: Trouble | null
 }
 
 function runGalleryDl(ctx: InstagramContext, args: string[], browser: string): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(ctx.galleryDl, args, { stdio: ['ignore', 'pipe', 'pipe'] })
     const out: Buffer[] = []
-    let trouble: string | null = null
+    let trouble: Trouble | null = null
     let pending = ''
     ctx.onProcess(() => child.kill('SIGTERM'))
     child.stdout.on('data', (chunk: Buffer) => out.push(chunk))
@@ -160,14 +177,14 @@ function runGalleryDl(ctx: InstagramContext, args: string[], browser: string): P
       pending = lines.pop() ?? ''
       for (const line of lines) {
         // Stop at the first warning sign instead of letting gallery-dl carry on.
-        trouble ??= explainTrouble(line, browser)
+        trouble ??= diagnose(line, browser)
         if (trouble) child.kill('SIGTERM')
       }
     })
     child.on('error', reject)
     child.on('close', (code) => {
       ctx.onProcess(null)
-      resolve({ code, stdout: Buffer.concat(out).toString(), trouble: trouble ?? explainTrouble(pending, browser) })
+      resolve({ code, stdout: Buffer.concat(out).toString(), trouble: trouble ?? diagnose(pending, browser) })
     })
   })
 }
@@ -203,16 +220,26 @@ export async function syncInstagram(ctx: InstagramContext, source: SourceRow): P
   report('listing', `Reading ${source.name} from Instagram`)
   const listed = await runGalleryDl(ctx, [...base, '--dump-json', source.location], browser)
   const listing = parseListing(listed.stdout)
-  const listTrouble = listed.trouble ?? (listing.error ? explainTrouble(listing.error, browser) : null)
-  if (listTrouble) throw new SyncError(listTrouble)
+  const listTrouble = listed.trouble ?? (listing.error ? diagnose(listing.error, browser) : null)
+  if (listTrouble) throw new SyncError(listTrouble.message, 0, listTrouble.throttled)
   if (listed.code !== 0 || listing.error) throw new SyncError(FAILED)
+
+  // A clean listing can still be the wrong one: another account is open in the browser, or Instagram cut it short.
+  const seen = new Set(listing.videos.map((v) => v.id))
+  const members = store.memberIds(source.id)
+  const gone = members.filter((id) => !seen.has(id))
+  if (seen.size > 0 && members.length > 0 && gone.length === members.length) {
+    throw new SyncError(
+      `Instagram listed none of the clips from before, so nothing was downloaded or removed. Check which account is open in ${browserName(browser)}, then sync again. If you did replace them all, remove this source and add it again.`,
+    )
+  }
 
   const wanted = listing.videos.filter((v) => !store.isDeleted(v.id))
 
   // 2. Download what is not on disk yet. Skipped entirely when there is nothing new.
   let onDisk = downloadedStems(store)
   const missing = wanted.filter((v) => !onDisk.has(v.stem))
-  let downloadTrouble: string | null = null
+  let downloadTrouble: Trouble | null = null
   if (missing.length > 0) {
     const progress = () => {
       const have = downloadedStems(store)
@@ -224,11 +251,20 @@ export async function syncInstagram(ctx: InstagramContext, source: SourceRow): P
     try {
       const result = await runGalleryDl(ctx, [...base, source.location], browser)
       if (result.trouble) downloadTrouble = result.trouble
-      else if (result.code !== 0) downloadTrouble = FAILED
+      else if (result.code !== 0) downloadTrouble = { message: FAILED, throttled: false }
     } finally {
       clearInterval(timer)
     }
     onDisk = downloadedStems(store)
+  }
+
+  // A clip deleted while this sync was running may have been downloaded again. Take it back out.
+  for (const video of listing.videos) {
+    const name = onDisk.get(video.stem)
+    if (name && store.isDeleted(video.id)) {
+      rmSync(join(store.dirs.media, name), { force: true })
+      onDisk.delete(video.stem)
+    }
   }
 
   // 3. Make clips from the new files. Oldest first, so the newest save ends up on top.
@@ -249,12 +285,18 @@ export async function syncInstagram(ctx: InstagramContext, source: SourceRow): P
     })
     if (ok) added++
   }
-  const seen = new Set(listing.videos.map((v) => v.id))
   store.markSeen(source.id, seen)
 
-  if (downloadTrouble) throw new SyncError(downloadTrouble, added)
+  if (downloadTrouble) throw new SyncError(downloadTrouble.message, added, downloadTrouble.throttled)
 
-  // 4. Only a complete, clean run may take clips out of the source. An empty listing removes nothing.
+  // 4. Only a complete, clean run may take clips out of the source. An empty listing removes nothing,
+  // and neither does one that is missing a large part of what was there.
+  if (gone.length > 5 && gone.length > members.length * 0.3) {
+    throw new SyncError(
+      `Instagram listed far fewer clips than before, so nothing was removed. Check which account is open in ${browserName(browser)}, then sync again. If you did take that many out, delete them here yourself.`,
+      added,
+    )
+  }
   if (seen.size > 0) store.markMissing(source.id, seen)
   store.touchSource(source.id)
   return added

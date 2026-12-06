@@ -15,6 +15,18 @@ export interface LibraryView {
 
 export const DEFAULT_VIEW: LibraryView = { search: '', sourceId: null, show: null, sort: 'added' }
 
+/** Where the library keeps its view for the session. The player reads it to find the next clip. */
+export const VIEW_KEY = 'espelho.library.view'
+
+// Session storage can be switched off in the browser. The library still works, it just forgets.
+export function readSession(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
 export const STATUS_LABEL: Record<PracticeStatus, string> = {
   new: 'New',
   drilling: 'Drilling',
@@ -89,6 +101,19 @@ export function sortClips(clips: Clip[], sort: SortKey): Clip[] {
 
 export function visibleClips(clips: Clip[], view: LibraryView): Clip[] {
   return sortClips(filterClips(clips, view), view.sort)
+}
+
+/**
+ * The clip before or after this one in the order the library shows, wrapping around.
+ * A clip the current filter hides (opened by link, or its status just changed) steps
+ * through the whole library instead. Null when there is nowhere to go.
+ */
+export function neighbourClip(clips: Clip[], view: LibraryView, currentId: string, delta: 1 | -1): Clip | null {
+  let list = visibleClips(clips, view)
+  if (!list.some((clip) => clip.id === currentId)) list = sortClips(clips, view.sort)
+  const index = list.findIndex((clip) => clip.id === currentId)
+  if (index === -1 || list.length < 2) return null
+  return list[(index + delta + list.length) % list.length]
 }
 
 /** Clips per source id, counted from the clips on screen rather than the server's tally. */

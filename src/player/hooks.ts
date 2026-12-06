@@ -18,7 +18,8 @@ export interface PlayerActions {
   stepClip: (delta: 1 | -1) => void
 }
 
-const TEXT_INPUTS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
+/** Inputs nobody types into, so letter and bracket shortcuts stay live on them. */
+const NON_TEXT_INPUT_TYPES = new Set(['range', 'radio', 'checkbox'])
 
 /**
  * Keyboard control. Matched on physical keys so layouts do not matter.
@@ -41,13 +42,16 @@ export function useKeyboard(engine: Engine | null, actions: PlayerActions) {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const target = event.target as HTMLElement
       if (target.isContentEditable) return
-      if (TEXT_INPUTS.has(target.tagName) && (target as HTMLInputElement).type !== 'range') return
+      if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return
+      if (target.tagName === 'INPUT' && !NON_TEXT_INPUT_TYPES.has((target as HTMLInputElement).type)) return
       if (document.querySelector('dialog[open]')) return
       const onControl = target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'INPUT'
       const activates = event.code === 'Space' || event.code === 'Enter'
       if (activates && onControl && !pointerFocused) return
-      // Sliders and loop handles use the arrow keys themselves.
-      if (event.code.startsWith('Arrow') && (target.tagName === 'INPUT' || target.dataset.arrows)) return
+      // The speed slider, radio groups and loop handles use the arrow keys themselves.
+      // The timeline slider does not: there the arrows seek, like everywhere else.
+      const ownArrows = (target.tagName === 'INPUT' && !target.classList.contains('tl-seek')) || target.dataset.arrows
+      if (event.code.startsWith('Arrow') && ownArrows) return
 
       const a = actionsRef.current
       const handled = (() => {
@@ -189,6 +193,18 @@ export function useMediaSession(engine: Engine | null, clip: Clip) {
   }, [engine, clip.title, clip.author, clip.posterUrl])
 }
 
+const IDLE_STATE: PlayerState = {
+  clipId: null,
+  title: '',
+  playing: false,
+  time: 0,
+  duration: 0,
+  speed: 1,
+  mirror: false,
+  looping: false,
+  sectionName: null,
+}
+
 /** Phone remote: obeys commands from the server and reports what is on screen. */
 export function useRemote(
   engine: Engine | null,
@@ -203,36 +219,6 @@ export function useRemote(
 
   useEffect(() => {
     if (!engine) return
-    const events = new EventSource('/api/remote/events')
-    events.addEventListener('command', (event) => {
-      let command: RemoteCommand
-      try {
-        command = JSON.parse((event as MessageEvent<string>).data) as RemoteCommand
-      } catch {
-        return
-      }
-      switch (command.type) {
-        case 'toggle':
-          return engine.toggle()
-        case 'seek':
-          return engine.seekBy(command.delta)
-        case 'restart':
-          return engine.restart()
-        case 'speed':
-          return engine.nudgeSpeed(command.delta)
-        case 'speed-set':
-          return engine.setSpeed(command.value)
-        case 'mirror':
-          return engine.toggleMirror()
-        case 'loop':
-          return engine.toggleLoop()
-        case 'section':
-          return engine.stepSection(command.delta)
-        case 'clip':
-          return actionsRef.current.stepClip(command.delta)
-      }
-    })
-
     const report = () => {
       const s = engine.state
       const state: PlayerState = {
@@ -250,10 +236,61 @@ export function useRemote(
     }
     // Report at once when something changes, and once a second for the clock.
     let queued = 0
-    const unsubscribe = engine.store.subscribe(() => {
+    const reportSoon = () => {
       window.clearTimeout(queued)
       queued = window.setTimeout(report, 80)
+    }
+    const unsubscribe = engine.store.subscribe(reportSoon)
+
+    const events = new EventSource('/api/remote/events')
+    events.addEventListener('command', (event) => {
+      let command: RemoteCommand
+      try {
+        command = JSON.parse((event as MessageEvent<string>).data) as RemoteCommand
+      } catch {
+        return
+      }
+      switch (command.type) {
+        case 'toggle':
+          engine.toggle()
+          break
+        case 'seek':
+          engine.seekBy(command.delta)
+          break
+        case 'restart':
+          engine.restart()
+          break
+        case 'speed':
+          engine.nudgeSpeed(command.delta)
+          break
+        case 'speed-set':
+          engine.setSpeed(command.value)
+          break
+        case 'mirror':
+          engine.toggleMirror()
+          break
+        case 'loop':
+          engine.toggleLoop()
+          break
+        case 'section':
+          engine.stepSection(command.delta)
+          break
+        case 'clip':
+          actionsRef.current.stepClip(command.delta)
+          break
+      }
+      // A command that changed nothing (play blocked by the browser) still gets an answer,
+      // so the phone does not keep showing what it hoped for.
+      reportSoon()
     })
+
+    // Closing or reloading the tab does not unmount anything, so say goodbye here too.
+    const reportIdle = () => void api.sendState(IDLE_STATE).catch(() => {})
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) report()
+    }
+    window.addEventListener('pagehide', reportIdle)
+    window.addEventListener('pageshow', onPageShow)
     const clock = window.setInterval(() => {
       if (engine.state.playing) report()
     }, 1000)
@@ -264,19 +301,9 @@ export function useRemote(
       unsubscribe()
       window.clearTimeout(queued)
       window.clearInterval(clock)
-      void api
-        .sendState({
-          clipId: null,
-          title: '',
-          playing: false,
-          time: 0,
-          duration: 0,
-          speed: 1,
-          mirror: false,
-          looping: false,
-          sectionName: null,
-        })
-        .catch(() => {})
+      window.removeEventListener('pagehide', reportIdle)
+      window.removeEventListener('pageshow', onPageShow)
+      reportIdle()
     }
   }, [engine, clip.id, clip.title])
 }

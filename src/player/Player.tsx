@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Clip, ClipPrefs, Section } from '../../shared/types'
+import { VIEW_KEY, neighbourClip, parseView, readSession, withKnownSource } from '../library/helpers'
 import { clipHref, libraryHref } from '../lib/route'
 import { useLibrary } from '../lib/store'
 import { Dock } from './Dock'
@@ -65,6 +66,7 @@ function PlayerView({ clip }: { clip: Clip }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const shortcutsRef = useRef<HTMLDialogElement>(null)
+  const panelToggleRef = useRef<HTMLButtonElement>(null)
   const [engine, setEngine] = useState<Engine | null>(null)
   const [camMode, setCamMode] = useState<CamMode>(() => {
     const saved = readStored(CAM_KEY) as CamMode | null
@@ -103,7 +105,8 @@ function PlayerView({ clip }: { clip: Clip }) {
     if (!engine) return
     let timer = 0
     const save = (state: EngineState) => {
-      const current = clipRef.current
+      // Straight from the store: two saves can land before the screen has drawn the first.
+      const current = useLibrary.getState().clips.find((c) => c.id === clipRef.current.id) ?? clipRef.current
       const prefs: ClipPrefs = {
         speed: state.speed,
         mirror: state.mirror,
@@ -122,9 +125,21 @@ function PlayerView({ clip }: { clip: Clip }) {
           : {}),
       })
     }
-    const unsubscribe = engine.store.subscribe((state) => {
+    const unsubscribe = engine.store.subscribe((state, prev) => {
+      // Repeat counts, countdowns and messages change all the time and have nothing to save.
+      const same =
+        state.speed === prev.speed &&
+        state.mirror === prev.mirror &&
+        state.zoom === prev.zoom &&
+        state.panX === prev.panX &&
+        state.panY === prev.panY &&
+        state.range === prev.range &&
+        state.activeSectionId === prev.activeSectionId
+      if (same) return
       window.clearTimeout(timer)
-      timer = window.setTimeout(() => save(state), 500)
+      // Leaving a section: write its pending edge before the state points elsewhere.
+      if (state.activeSectionId !== prev.activeSectionId) save(prev)
+      timer = window.setTimeout(() => save(engine.state), 500)
     })
     return () => {
       window.clearTimeout(timer)
@@ -176,9 +191,10 @@ function PlayerView({ clip }: { clip: Clip }) {
       saveSection,
       showShortcuts: () => shortcutsRef.current?.showModal(),
       stepClip: (delta) => {
-        const clips = useLibrary.getState().clips
-        const index = clips.findIndex((c) => c.id === clipRef.current.id)
-        const next = clips[(index + delta + clips.length) % clips.length]
+        // Follow the library as the dancer left it: same filter, same order.
+        const { clips, sources } = useLibrary.getState()
+        const view = withKnownSource(parseView(readSession(VIEW_KEY)), sources)
+        const next = neighbourClip(clips, view, clipRef.current.id, delta)
         if (next) location.hash = clipHref(next.id)
       },
     }),
@@ -197,6 +213,11 @@ function PlayerView({ clip }: { clip: Clip }) {
   useRemote(engine, clip, sectionName, actions)
 
   const clearFocus = useCallback(() => setFocusSectionId(null), [])
+  // Closing from inside the panel removes the focused button, so focus goes back to the toggle.
+  const closePanel = useCallback(() => {
+    actions.togglePanel()
+    panelToggleRef.current?.focus()
+  }, [actions])
 
   return (
     <div className="pl" ref={rootRef} data-panel={panelOpen}>
@@ -243,6 +264,7 @@ function PlayerView({ clip }: { clip: Clip }) {
             {muted ? <MutedIcon /> : <SoundIcon />}
           </button>
           <button
+            ref={panelToggleRef}
             type="button"
             className="btn btn-icon"
             aria-label="Sections and notes"
@@ -270,7 +292,7 @@ function PlayerView({ clip }: { clip: Clip }) {
           engine={engine}
           focusSectionId={focusSectionId}
           onFocused={clearFocus}
-          onClose={actions.togglePanel}
+          onClose={closePanel}
         />
       )}
 

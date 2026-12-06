@@ -12,7 +12,9 @@ import {
   clipCountLabel,
   countBySource,
   isFiltered,
+  VIEW_KEY,
   parseView,
+  readSession,
   visibleClips,
   withKnownSource,
   type LibraryView,
@@ -24,17 +26,7 @@ import { SourcesDialog } from './SourcesDialog'
 import { useSync } from './useSync'
 import './library.css'
 
-const VIEW_KEY = 'espelho.library.view'
 const SCROLL_KEY = 'espelho.library.scroll'
-
-// Session storage can be switched off in the browser. The library still works, it just forgets.
-function readSession(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
 
 function writeSession(key: string, value: string) {
   try {

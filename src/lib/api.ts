@@ -36,5 +36,7 @@ export const api = {
   patchSettings: (patch: Partial<Pick<Settings, 'cookieBrowser'>>) =>
     request<Settings>('/api/settings', json('PATCH', patch)),
   sendCommand: (command: RemoteCommand) => request<void>('/api/remote/command', json('POST', command)),
-  sendState: (state: PlayerState) => request<void>('/api/remote/state', json('POST', state)),
+  // keepalive lets the last report go out while the tab is closing.
+  sendState: (state: PlayerState) =>
+    request<void>('/api/remote/state', { ...json('POST', state), keepalive: true }),
 }

@@ -34,6 +34,8 @@ export function createRemote() {
   })
 
   routes.get('/events', (c) => {
+    // HEAD is routed here too, and nobody reads its stream, so the listener would never be cleaned up.
+    if (c.req.method === 'HEAD') return c.body(null, 200)
     c.header('X-Accel-Buffering', 'no')
     return streamSSE(c, async (stream) => {
       const listener: Listener = {

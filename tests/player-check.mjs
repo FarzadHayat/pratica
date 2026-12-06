@@ -156,6 +156,45 @@ const video = (page, fn) => page.evaluate(`(${fn})(document.querySelector('.pl-v
   const scrubbed = await time(page)
   check('clicking the timeline seeks there', Math.abs(scrubbed - 15) < 0.4, `t=${scrubbed.toFixed(2)}`)
 
+  // Arrow keys still work with focus left on the timeline by that click.
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(200)
+  const arrowed = await time(page)
+  check('arrow right seeks 2 s after touching the timeline', Math.abs(arrowed - scrubbed - 2) < 0.1, `t=${arrowed.toFixed(2)}`)
+  await page.keyboard.press('ArrowDown')
+  check('arrow down slows after touching the timeline', (await video(page, (v) => v.playbackRate)) === 0.95)
+  await page.keyboard.press('Digit1')
+
+  // Shortcuts stay live after picking a status with the mouse.
+  await page.locator('.sec-item .sec-status-option', { hasText: 'Drilling' }).click()
+  await page.waitForTimeout(100)
+  check('status saved', patches.some((p) => p.sections?.[0]?.status === 'drilling'))
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(150)
+  check('space plays after picking a status', await video(page, (v) => !v.paused))
+  await page.keyboard.press('KeyM')
+  check('letter shortcuts work after picking a status', !(await page.evaluate(() => getComputedStyle(document.querySelector('.pl-video')).transform)).startsWith('matrix(-1'))
+  await page.keyboard.press('Space')
+
+  // Marking a new start past a saved section leaves that section alone.
+  await video(page, (v) => { v.currentTime = 12 })
+  await page.waitForTimeout(150)
+  await page.keyboard.press('BracketLeft')
+  await page.waitForTimeout(700)
+  check('a start past the section offers to save a new one', await page.getByRole('button', { name: 'Save section' }).isVisible())
+  const keptStart = patches.findLast((p) => p.sections)?.sections[0].start
+  check('the saved section keeps its place', Math.abs(keptStart - 3) < 0.15, `start=${keptStart}`)
+
+  // Seeking during the pause between repeats carries on playing.
+  await page.locator('.tl-tape').click()
+  await page.evaluate((t) => { document.querySelector('.pl-video').currentTime = t }, movedEnd - 0.4)
+  await page.waitForSelector('.pl-count', { timeout: 4000 })
+  await page.keyboard.press('ArrowLeft')
+  await page.waitForTimeout(300)
+  check('seeking during the countdown clears it', (await page.locator('.pl-count').count()) === 0)
+  check('seeking during the countdown keeps playing', await video(page, (v) => !v.paused))
+  await page.keyboard.press('Space')
+
   await page.keyboard.press('Slash')
   await page.waitForTimeout(200)
   await page.screenshot({ path: `${out}/desktop-shortcuts.png` })
@@ -163,7 +202,12 @@ const video = (page, fn) => page.evaluate(`(${fn})(document.querySelector('.pl-v
 }
 
 // Layout at phone and tablet sizes.
-for (const [name, viewport] of [['phone', { width: 360, height: 780 }], ['tablet', { width: 820, height: 1180 }]]) {
+const sizes = [
+  ['phone', { width: 360, height: 780 }],
+  ['tablet', { width: 820, height: 1180 }],
+  ['phone-landscape', { width: 780, height: 360 }],
+]
+for (const [name, viewport] of sizes) {
   const { page, context } = await open(viewport)
   await page.keyboard.press('Space')
   await video(page, (v) => { v.currentTime = 3 })
@@ -173,12 +217,18 @@ for (const [name, viewport] of [['phone', { width: 360, height: 780 }], ['tablet
   await page.waitForTimeout(1300)
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   check(`${name}: no sideways scroll`, overflow <= 0, `overflow=${overflow}`)
+  const stage = await page.locator('.pl-stage').boundingBox()
+  if (viewport.width > viewport.height) {
+    check(`${name}: the picture keeps most of the height`, stage.height >= viewport.height * 0.7, `stage=${Math.round(stage.height)}px`)
+  }
   await page.screenshot({ path: `${out}/${name}.png` })
   await page.keyboard.press('KeyS')
   await page.waitForTimeout(300)
   await page.screenshot({ path: `${out}/${name}-sections.png` })
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('KeyT')
+  // The sections sheet covers the controls here, so Escape puts it away.
+  await page.keyboard.press('Escape')
+  check(`${name}: escape closes the sections sheet`, (await page.locator('.sec').count()) === 0)
+  check(`${name}: focus returns to the sections button`, await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Sections and notes'))
   await page.keyboard.press('KeyC')
   await page.waitForTimeout(700)
   await page.screenshot({ path: `${out}/${name}-camera.png` })

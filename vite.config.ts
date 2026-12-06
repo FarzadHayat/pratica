@@ -7,9 +7,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5747,
-    host: true,
+    // This computer only. Phones reach the dev page through "tailscale serve".
+    host: '127.0.0.1',
     allowedHosts: ['.ts.net'],
-    proxy: { '/api': server, '/media': server },
+    // Object form keeps the browser's Host header, which the server checks against Origin on every save.
+    proxy: { '/api': { target: server }, '/media': { target: server } },
   },
   test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts'] },
 })

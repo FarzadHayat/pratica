@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import type { Clip, LibraryResponse, Settings, Source } from '../shared/types.ts'
@@ -115,6 +115,47 @@ describe('folder sources', () => {
     expect(state.phase).toBe('error')
     expect(state.error).toContain('not found')
     expect((await library()).clips.filter((c) => !c.removed)).toHaveLength(2)
+  })
+
+  it('removes nothing when a subfolder cannot be read, and still adds new clips', async () => {
+    const { app, folder, source, library } = await withFolder()
+    makeVideo(join(folder, 'bonus.mp4'), 'smptebars')
+    chmodSync(join(folder, 'Turns'), 0o000)
+    try {
+      await app.syncAll()
+    } finally {
+      chmodSync(join(folder, 'Turns'), 0o755)
+    }
+    const state = (await (await app.call('/api/sync')).json()) as { phase: string; error: string; added: number }
+    expect(state).toMatchObject({ phase: 'error', added: 1, error: 'Part of Basics could not be read. Nothing was removed.' })
+    const { clips } = await library()
+    expect(clips).toHaveLength(3)
+    expect(clips.every((c) => !c.removed && c.sourceIds.includes(source.id))).toBe(true)
+
+    // Readable again: a normal sync, and a file that is really gone is still dropped.
+    rmSync(join(folder, 'Turns', 'soltinho.mp4'))
+    await app.syncAll()
+    expect((await (await app.call('/api/sync')).json()) as object).toMatchObject({ phase: 'done', error: null })
+    expect((await library()).clips.map((c) => c.caption).sort()).toEqual(['bonus', 'lateral'])
+  })
+
+  it('stays out of its own data folder', async () => {
+    const folder = tempDir()
+    const dataDir = join(folder, 'espelho-data')
+    const app = start({ dataDir })
+    makeVideo(join(folder, 'lateral.mp4'))
+    const own = await app.call('/api/sources', 'POST', { kind: 'folder', name: 'x', location: dataDir })
+    expect(own.status).toBe(400)
+    expect(((await own.json()) as { error: string }).error).toContain('where Espelho keeps its own files')
+    expect((await app.call('/api/sources', 'POST', { kind: 'folder', name: 'x', location: join(dataDir, 'media') })).status).toBe(400)
+
+    // A folder that holds the data folder is fine: practice copies in there are not picked up as clips.
+    expect((await app.call('/api/sources', 'POST', { kind: 'folder', name: 'Videos', location: folder })).status).toBe(200)
+    await app.syncAll()
+    await app.syncAll()
+    const { clips } = (await (await app.call('/api/library')).json()) as LibraryResponse
+    expect(clips.map((c) => c.caption)).toEqual(['lateral'])
+    expect(clips[0].optimized).toBe(true)
   })
 
   it('deletes a clip without touching the file in the folder, and does not bring it back', async () => {
@@ -404,6 +445,12 @@ describe('remote control', () => {
     await reader.cancel()
     stop.abort()
     await expect.poll(() => app.remote.listenerCount()).toBe(0)
+  })
+  it('leaves no listener behind after a HEAD request', async () => {
+    const app = start()
+    const res = await app.app.request('http://localhost/api/remote/events', { method: 'HEAD' })
+    expect(res.status).toBe(200)
+    expect(app.remote.listenerCount()).toBe(0)
   })
 })
 

@@ -40,8 +40,8 @@ let control: string
 let log: string
 const open: ReturnType<typeof testApp>[] = []
 
-function setFake(posts: Post[], fail: string | null = null) {
-  writeFileSync(control, JSON.stringify({ posts, fail, sample, log }))
+function setFake(posts: Post[], fail: string | null = null, delay = 0) {
+  writeFileSync(control, JSON.stringify({ posts, fail, sample, log, delay }))
 }
 
 const runs = () =>
@@ -146,7 +146,9 @@ describe('listing', () => {
     expect(explainTrouble('HTTP redirect to login page (https://www.instagram.com/accounts/login/)', 'firefox')).toBe(
       'Instagram asked to log in again. Open Instagram in Firefox, then sync again.',
     )
-    expect(explainTrouble("'401 Unauthorized' for 'https://www.instagram.com/api'", 'chromium')).toContain('log in again')
+    expect(explainTrouble("'401 Unauthorized' for 'https://www.instagram.com/api'", 'chromium')).toBe(
+      'Instagram refused the request. Wait an hour, check you are still logged in to Instagram in Chromium, then sync again.',
+    )
     expect(explainTrouble("'403 Forbidden' for 'https://www.instagram.com/api'", 'chromium')).toContain('log in again')
     expect(explainTrouble('HTTP redirect to https://www.instagram.com/challenge/?next=/', 'brave')).toContain('Open Instagram in Brave')
     expect(explainTrouble('checkpoint_required', 'chromium')).toContain('check it is you')
@@ -259,6 +261,46 @@ describe('instagram sync', () => {
     expect(again.clips).toHaveLength(3)
   })
 
+  it('downloads and removes nothing when a clean listing shares no clip with the source', async () => {
+    freshLog()
+    setFake(POSTS)
+    const { app, source, library, state, ids } = await setup()
+    await app.syncAll()
+    const before = await ids()
+
+    // The browser is now logged in to another account.
+    setFake([post('CxOTHER1', 'Someone else'), post('CxOTHER2', 'Someone else again')])
+    await app.syncAll()
+    const failed = await state()
+    expect(failed).toMatchObject({ phase: 'error', added: 0 })
+    expect(failed.error).toContain('Check which account is open in Chromium')
+    expect(await ids()).toEqual(before)
+    expect((await library()).clips.every((c) => !c.removed && c.sourceIds.includes(source.id))).toBe(true)
+    expect(readdirSync(app.store.dirs.media).sort()).toEqual(['CxAAA111_1.mp4', 'CxBBB222_1.mp4', 'CxBBB222_3.mp4'])
+    expect(runs().map((r) => r.mode)).toEqual(['list', 'download', 'list'])
+  })
+
+  it('removes nothing when a clean listing is missing a large part, but still adds new clips', async () => {
+    freshLog()
+    const many = Array.from({ length: 8 }, (_, i) => post(`CxMANY${i}`, `Move ${i}`))
+    setFake(many)
+    const { app, source, library, state } = await setup()
+    await app.syncAll()
+    expect(await state()).toMatchObject({ phase: 'done', added: 8 })
+    const synced = (await library()).sources[0].lastSyncedAt
+
+    // Instagram stopped after two posts: six of eight are missing.
+    setFake([post('CxNEW001', 'New one'), ...many.slice(0, 2)])
+    await app.syncAll()
+    const failed = await state()
+    expect(failed).toMatchObject({ phase: 'error', added: 1 })
+    expect(failed.error).toContain('far fewer clips than before, so nothing was removed')
+    const after = await library()
+    expect(after.clips).toHaveLength(9)
+    expect(after.clips.every((c) => !c.removed && c.sourceIds.includes(source.id))).toBe(true)
+    expect(after.sources[0].lastSyncedAt).toBe(synced)
+  })
+
   it('removes nothing when the listing fails part way', async () => {
     freshLog()
     setFake(POSTS)
@@ -313,11 +355,42 @@ describe('instagram sync', () => {
     expect((await library()).sources[0].lastSyncedAt).toBeNull()
     expect(runs().map((r) => r.mode)).toEqual(['list', 'download'])
 
-    // The next sync picks up the rest.
+    // Syncing again right away leaves Instagram alone.
     setFake(POSTS)
     await app.syncAll()
-    expect(await state()).toMatchObject({ phase: 'done', added: 2 })
-    expect(await ids()).toEqual(['ig-CxAAA111', 'ig-CxBBB222', 'ig-CxBBB222-3'])
+    const held = await state()
+    expect(held).toMatchObject({ phase: 'error', added: 0 })
+    expect(held.error).toMatch(/^Instagram sync is paused until .+ to protect your account\.$/)
+    expect(runs().map((r) => r.mode)).toEqual(['list', 'download'])
+
+    // A restart clears the pause, and the next sync picks up the rest.
+    const dataDir = app.store.dataDir
+    await app.close()
+    open.splice(open.indexOf(app), 1)
+    const again = testApp({ dataDir, galleryDl: FAKE })
+    open.push(again)
+    await again.syncAll()
+    expect((await (await again.call('/api/sync')).json()) as SyncState).toMatchObject({ phase: 'done', added: 2 })
+    const clips = ((await (await again.call('/api/library')).json()) as LibraryResponse).clips
+    expect(clips.map((c) => c.id).sort()).toEqual(['ig-CxAAA111', 'ig-CxBBB222', 'ig-CxBBB222-3'])
+  })
+
+  it('tells the dancer to wait when Instagram answers 401, and pauses Instagram syncs', async () => {
+    freshLog()
+    setFake(POSTS, 'unauthorized')
+    const { app, state, ids } = await setup()
+    await app.syncAll()
+    expect(await state()).toMatchObject({
+      phase: 'error',
+      added: 0,
+      error: 'Instagram refused the request. Wait an hour, check you are still logged in to Instagram in Chromium, then sync again.',
+    })
+    expect(await ids()).toEqual([])
+
+    setFake(POSTS)
+    await app.syncAll()
+    expect((await state()).error).toContain('Instagram sync is paused until')
+    expect(runs().map((r) => r.mode)).toEqual(['list'])
   })
 
   it('does not download a deleted clip again', async () => {
@@ -331,6 +404,25 @@ describe('instagram sync', () => {
     expect(await state()).toMatchObject({ phase: 'done', added: 0 })
     expect(await ids()).toEqual(['ig-CxAAA111', 'ig-CxBBB222'])
     expect(readdirSync(app.store.dirs.media).sort()).toEqual(['CxAAA111_1.mp4', 'CxBBB222_1.mp4'])
+  })
+
+  it('does not bring back a clip deleted while its sync is downloading', async () => {
+    freshLog()
+    setFake(POSTS.slice(0, 1))
+    const { app, state, ids } = await setup()
+    await app.syncAll()
+
+    // A new post starts a download run. The first clip is deleted while that run is still going.
+    setFake(POSTS, null, 1500)
+    expect((await app.call('/api/sync', 'POST', {})).status).toBe(200)
+    await expect.poll(async () => (await state()).phase, { timeout: 5000 }).toBe('downloading')
+    expect((await app.call('/api/clips/ig-CxAAA111', 'DELETE')).status).toBe(204)
+    await app.sync.finished()
+    await app.ingest.idle()
+
+    expect(await state()).toMatchObject({ phase: 'done', added: 2 })
+    expect(await ids()).toEqual(['ig-CxBBB222', 'ig-CxBBB222-3'])
+    expect(readdirSync(app.store.dirs.media).sort()).toEqual(['CxBBB222_1.mp4', 'CxBBB222_3.mp4'])
   })
 
   it('runs one sync at a time', async () => {

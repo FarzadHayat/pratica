@@ -7,6 +7,11 @@ import { syncInstagram } from './instagram.ts'
 
 export type Sync = ReturnType<typeof createSync>
 
+/** After Instagram pushes back, further Instagram syncs wait this long. Kept in memory only, so a restart clears it. */
+const HOLD_MS = 15 * 60_000
+
+const clock = (time: number) => new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
 export function createSync(store: Store, ingest: Ingest, galleryDl: string) {
   let state: SyncState = {
     phase: 'idle',
@@ -21,6 +26,7 @@ export function createSync(store: Store, ingest: Ingest, galleryDl: string) {
   let current: Promise<void> | null = null
   let kill: (() => void) | null = null
   let stopped = false
+  let heldUntil = 0
 
   const running = () => current !== null
 
@@ -34,12 +40,18 @@ export function createSync(store: Store, ingest: Ingest, galleryDl: string) {
       const report = (phase: SyncState['phase'], message: string, done = 0, total = 0) => {
         state = { ...state, phase, sourceId: source.id, message, done, total }
       }
+      if (source.kind === 'instagram' && Date.now() < heldUntil) {
+        error ??= `Instagram sync is paused until ${clock(heldUntil)} to protect your account.`
+        break
+      }
       try {
         if (source.kind === 'folder') added += await scanFolder(store, ingest, source, report)
         else added += await syncInstagram({ store, ingest, galleryDl, report, onProcess: (k) => (kill = k) }, source)
       } catch (err) {
-        if (err instanceof SyncError) added += err.added
-        else console.error(err)
+        if (err instanceof SyncError) {
+          added += err.added
+          if (err.throttled) heldUntil = Date.now() + HOLD_MS
+        } else console.error(err)
         error ??= err instanceof SyncError ? err.message : `Sync of ${source.name} failed. Nothing was removed.`
         // After any Instagram problem, leave Instagram alone for the rest of this run.
         if (source.kind === 'instagram') break

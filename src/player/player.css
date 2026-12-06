@@ -84,6 +84,23 @@
   }
 }
 
+/* Narrow phones: the title gets its own row instead of a few letters beside the buttons. */
+@media (max-width: 26rem) {
+  .pl-top {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+
+  .pl-title {
+    order: 3;
+    flex: 1 0 100%;
+  }
+
+  .pl-tools {
+    margin-inline-start: auto;
+  }
+}
+
 /* Stage */
 
 .pl-stage {
@@ -297,6 +314,19 @@
   outline: 3px solid var(--you);
   background: #0b0810;
   overflow: hidden;
+  /* Room for its two buttons, however small the stage. */
+  min-inline-size: calc(2 * var(--target-size) + 0.9rem);
+}
+
+/* A camera that cannot start grows to fit the reason, clear of the buttons. */
+.cam-float:has(.cam-problem) {
+  min-inline-size: min(16rem, 90%);
+  aspect-ratio: auto;
+}
+
+.cam-float .cam-problem {
+  block-size: auto;
+  padding-block-end: calc(var(--target-size) + 0.9rem);
 }
 
 .cam-grip {
@@ -341,6 +371,24 @@
   padding: 0.5rem max(0.75rem, env(safe-area-inset-right, 0px)) max(0.6rem, env(safe-area-inset-bottom, 0px))
     max(0.75rem, env(safe-area-inset-left, 0px));
   border-block-start: 1px solid var(--line);
+}
+
+/* A phone held sideways: controls go beside the picture instead of under it. */
+@media (orientation: landscape) and (max-height: 32rem) and (max-width: 61.99rem) {
+  .pl {
+    grid-template:
+      'top top' auto
+      'stage dock' minmax(0, 1fr) / minmax(0, 1fr) min(22rem, 45%);
+  }
+
+  .pl-dock {
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline-start: 0.75rem;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--line);
+  }
 }
 
 .pl-controls {
@@ -444,6 +492,8 @@
   border-radius: var(--radius-l);
   background: var(--floor-raised);
   color: var(--chalk);
+  max-block-size: calc(100dvh - 1rem);
+  overflow-y: auto;
 }
 
 .pl-pop:popover-open {
@@ -531,8 +581,11 @@
 
 .tl {
   --at: 0;
+  /* One grip of room each side, so a loop edge at the very start or end stays on screen. */
+  --grip: max(1.4rem, calc(var(--target-size) * 0.7));
   display: grid;
   gap: 0.2rem;
+  padding-inline: var(--grip);
 }
 
 .tl-tapes {
@@ -568,26 +621,46 @@
 }
 
 .tl-tape:hover {
-  background: var(--line-strong);
+  background-color: var(--line-strong);
 }
 
+/* Status is told by the line's pattern as well as its colour: dashes for drilling, solid for got it. */
 .tl-tape[data-status='drilling'] {
-  box-shadow: inset 0 -3px 0 var(--loop);
+  --tape-mark: var(--loop);
+  background-image: repeating-linear-gradient(to right, var(--tape-mark) 0 6px, transparent 6px 10px);
+  background-size: 100% 3px;
+  background-position: bottom;
+  background-repeat: no-repeat;
 }
 
 .tl-tape[data-status='got-it'] {
-  box-shadow: inset 0 -3px 0 var(--you);
+  --tape-mark: var(--you);
+  box-shadow: inset 0 -3px 0 var(--tape-mark);
 }
 
 .tl-tape[aria-pressed='true'] {
-  background: var(--loop);
+  --tape-mark: var(--loop-ink);
+  background-color: var(--loop);
   color: var(--loop-ink);
-  box-shadow: none;
 }
 
 .tl-tape:focus-visible {
   outline-offset: -2px;
   outline-color: var(--chalk);
+}
+
+.tl-tape[aria-pressed='true']:focus-visible {
+  outline-color: var(--loop-ink);
+}
+
+@media (pointer: coarse) {
+  .tl-tapes {
+    block-size: var(--target-size);
+  }
+
+  .tl-tape {
+    min-inline-size: 1.5rem;
+  }
 }
 
 .tl-track {
@@ -615,8 +688,8 @@
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--chalk-faint) calc(var(--at) * 100%),
-    var(--line) calc(var(--at) * 100%)
+    var(--chalk-dim) calc(var(--at) * 100%),
+    var(--line-control) calc(var(--at) * 100%)
   );
 }
 
@@ -693,7 +766,7 @@
 .tl-handle {
   position: absolute;
   inset-block: 0;
-  inline-size: max(1.4rem, calc(var(--target-size) * 0.7));
+  inline-size: var(--grip);
   padding: 0;
   border: 0;
   background: transparent;
@@ -896,7 +969,7 @@
 }
 
 .sec-status-option:not(:has(input:checked)) .status {
-  color: var(--chalk-faint);
+  color: var(--chalk-dim);
 }
 
 .sec-status-option:has(input:checked) {
