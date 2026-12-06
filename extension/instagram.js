@@ -59,13 +59,15 @@
       }
     }
 
-    // /reel/<shortcode>/, /reels/<shortcode>/, /p/<shortcode>/
-    if (parts.length >= 2 && (parts[0] === 'reel' || parts[0] === 'reels' || parts[0] === 'p')) {
+    // Posts and reels can open directly or from a profile URL.
+    const postTypes = ['reel', 'reels', 'p']
+    const [postType, shortcode] = parts.length === 3 && !postTypes.includes(parts[0]) ? parts.slice(1) : parts
+    if (shortcode && postTypes.includes(postType)) {
       return {
         kind: 'post',
-        shortcode: parts[1],
+        shortcode,
         name: 'Instagram',
-        url: `${url.origin}/${parts[0] === 'p' ? 'p' : 'reel'}/${parts[1]}/`,
+        url: `${url.origin}/${postType === 'p' ? 'p' : 'reel'}/${shortcode}/`,
       }
     }
 

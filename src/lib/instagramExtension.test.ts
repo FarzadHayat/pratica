@@ -6,6 +6,7 @@ const contentScript = readFileSync(new URL('../../extension/instagram.js', impor
 
 test.each([
   '/reels/DAAAAAAAAAA_AAAAAAAAAAAAAAAAAAAAAAAAAAA/',
+  '/dancer.name/reel/DAAAAAAAAAA_AAAAAAAAAAAAAAAAAAAAAAAAAAA/',
   '/reel/DAAAAAAAAAA/',
   '/p/DAAAAAAAAAA/',
 ])('requests the original reel for %s', async (pathname) => {
