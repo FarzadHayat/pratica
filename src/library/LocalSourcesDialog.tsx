@@ -76,11 +76,20 @@ export function LocalSourcesDialog({ onPickFiles, onPickFolder, onClose }: Props
             </div>
           </>
         ) : (
-          <ol className="lib-ext-steps">
-            <li>Load the <code>extension/</code> folder in Chrome, Brave, or Edge (Extensions, Developer mode, Load unpacked).</li>
-            <li>Open any saved collection or reel on instagram.com while signed in.</li>
-            <li>Click the Prática extension icon and press Send to Prática.</li>
-          </ol>
+          <>
+            <p className="lib-help">Import your saved Instagram videos with desktop Chrome, Chromium, Brave, or Edge.</p>
+            <div>
+              <a className="btn btn-raised" href={`${import.meta.env.BASE_URL}pratica-extension.zip`} download>
+                Download extension (ZIP)
+              </a>
+            </div>
+            <ol className="lib-ext-steps" role="list">
+              <li>Unzip the download to get the <code>pratica-extension</code> folder.</li>
+              <li>Open your browser’s Extensions page. In Chrome, type <code>chrome://extensions</code> in the address bar.</li>
+              <li>Turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the unzipped folder.</li>
+              <li>Open a saved collection or reel on Instagram. Click the Prática extension icon, then <strong>Send to Prática</strong>.</li>
+            </ol>
+          </>
         )}
       </div>
 

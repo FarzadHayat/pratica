@@ -23,8 +23,8 @@ Open https://pratica.farzadhayat.dev in any browser and pick videos, pick a fold
 
 Because Instagram blocks direct browser requests from other sites, Prática includes a small Manifest V3 browser extension in [`extension/`](extension/) that uses your own signed-in Instagram session locally:
 
-1. Download or clone this repository.
-2. Open `chrome://extensions` (Chrome, Chromium, Brave, or Edge), turn on **Developer mode**, and click **Load unpacked** -> select the `extension/` folder.
+1. On [Prática](https://pratica.farzadhayat.dev/), click **Get Instagram extension**, then **Download extension (ZIP)**. Unzip the download.
+2. On the Extensions page in desktop Chrome, Chromium, Brave, or Edge, turn on **Developer mode**, click **Load unpacked**, and select the unzipped `pratica-extension` folder.
 3. Open any saved collection or reel on `instagram.com` while signed in.
 4. Click the Prática extension icon and press **Send to Prática** (already points to `https://pratica.farzadhayat.dev/`, or change it to your own deployment).
 

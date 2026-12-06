@@ -420,8 +420,8 @@ export function Library() {
               <button type="button" className="btn btn-raised" onClick={pickFolder}>
                 Pick a folder
               </button>
-              <button type="button" className="btn btn-raised" onClick={() => setLocalDialogOpen(true)}>
-                {extensionVersion ? 'Instagram connected' : 'Instagram extension'}
+              <button type="button" className="btn btn-raised" aria-haspopup="dialog" onClick={() => setLocalDialogOpen(true)}>
+                {extensionVersion ? 'Import from Instagram' : 'Get Instagram extension'}
               </button>
             </div>
           </section>

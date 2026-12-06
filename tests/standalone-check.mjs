@@ -6,6 +6,7 @@ import { copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, rea
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
+import { unzipSync } from 'fflate'
 
 const root = resolve(import.meta.dirname, '..')
 const [out = join(root, 'test-data/standalone')] = process.argv.slice(2)
@@ -21,6 +22,7 @@ const MIME = {
   '.png': 'image/png',
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
+  '.zip': 'application/zip',
 }
 
 const failures = []
@@ -77,6 +79,29 @@ try {
   check('no Sync or Remote buttons in standalone mode', (await page.getByRole('button', { name: 'Sync' }).count()) === 0 && (await page.getByRole('link', { name: 'Remote' }).count()) === 0)
   check('no Offline badge in standalone mode', (await page.getByText('Offline', { exact: true }).count()) === 0)
   await page.screenshot({ path: `${out}/standalone-empty.png` })
+
+  // A first-time visitor can download the unpacked extension from the app itself.
+  const extensionSetup = page.getByRole('button', { name: 'Get Instagram extension' })
+  await extensionSetup.focus()
+  await page.keyboard.press('Enter')
+  const extensionDialog = page.getByRole('dialog', { name: 'Add videos' })
+  const downloadLink = extensionDialog.getByRole('link', { name: 'Download extension (ZIP)' })
+  const [download] = await Promise.all([page.waitForEvent('download'), downloadLink.click()])
+  const files = unzipSync(readFileSync(await download.path()))
+  const manifest = files['pratica-extension/manifest.json']
+  check('landing page downloads an unpacked extension folder',
+    download.suggestedFilename() === 'pratica-extension.zip' &&
+    manifest && Buffer.from(manifest).equals(readFileSync(join(root, 'extension/manifest.json'))) &&
+    'pratica-extension/icons/icon-192.png' in files &&
+    'pratica-extension/background.js' in files)
+  await page.screenshot({ path: `${out}/extension-setup-desktop.png` })
+  await page.setViewportSize({ width: 390, height: 844 })
+  check('extension setup fits a phone without sideways scroll', (await extensionDialog.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)) <= 0)
+  await page.screenshot({ path: `${out}/extension-setup-phone.png` })
+  await page.keyboard.press('Escape')
+  await extensionDialog.waitFor({ state: 'hidden' })
+  check('Escape returns focus to extension setup', await extensionSetup.evaluate((button) => document.activeElement === button))
+  await page.setViewportSize({ width: 1280, height: 900 })
 
   // Import a local video through the file input.
   await page.locator('input[type="file"][accept="video/*"]').setInputFiles(sampleVideo)

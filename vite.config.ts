@@ -1,11 +1,41 @@
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import react from '@vitejs/plugin-react'
+import { zipSync } from 'fflate'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 const server = 'http://127.0.0.1:4747'
+
+function extensionDownload(): Plugin {
+  const fileName = 'pratica-extension.zip'
+  const directory = join(import.meta.dirname, 'extension')
+  const mtime = new Date(1980, 0, 1)
+  const archive = () => {
+    const files = readdirSync(directory, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.(css|html|js|json|png)$/.test(entry.name))
+      .map((entry) => relative(directory, join(entry.parentPath, entry.name)))
+      .filter((file) => !file.split(/[\\/]/).some((part) => part.startsWith('.')))
+      .sort()
+    return zipSync(Object.fromEntries(files.map((file) => [
+      `pratica-extension/${file.replaceAll('\\', '/')}`,
+      readFileSync(join(directory, file)),
+    ])), { mtime })
+  }
+  return {
+    name: 'pratica-extension-download',
+    configureServer({ config, middlewares }) {
+      middlewares.use(`${config.base}${fileName}`, (_request, response) => {
+        response.setHeader('Content-Type', 'application/zip')
+        response.end(Buffer.from(archive()))
+      })
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName, source: archive() })
+    },
+  }
+}
 
 /** Tells the service worker which built files make up the app, and names its cache after this build. */
 function serviceWorkerAssets(): Plugin {
@@ -39,7 +69,7 @@ function serviceWorkerAssets(): Plugin {
 
 export default defineConfig({
   base: process.env.VITE_BASE || '/',
-  plugins: [react(), serviceWorkerAssets()],
+  plugins: [react(), extensionDownload(), serviceWorkerAssets()],
   server: {
     port: 5747,
     // This computer only. Phones reach the dev page through "tailscale serve".
