@@ -40,6 +40,7 @@
 .lib-wordmark {
   grid-area: mark;
   color: var(--chalk);
+  text-box: trim-both cap alphabetic;
 }
 
 .lib-nav {
@@ -56,8 +57,7 @@
 
 .lib-nav-item {
   display: inline-flex;
-  align-items: baseline;
-  gap: 0.45rem;
+  align-items: center;
   min-block-size: var(--target-size);
   padding: 0 0.5rem;
   border: 0;
@@ -78,7 +78,12 @@
   color: var(--chalk);
 }
 
+.lib-nav-label {
+  text-box: trim-both cap alphabetic;
+}
+
 .lib-nav-num {
+  margin-inline-start: 0.2rem;
   font-size: var(--t1);
   opacity: 0.8;
 }

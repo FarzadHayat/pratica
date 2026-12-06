@@ -258,7 +258,9 @@ export function Library() {
               aria-current={view.sourceId === null && !view.saved && view.show !== 'queued' ? 'page' : undefined}
               onClick={() => change({ sourceId: null, saved: false, show: view.show === 'queued' ? null : view.show })}
             >
-              All <span className="lib-nav-num">{clips.length}</span>
+              <span className="lib-nav-label">
+                All <span className="lib-nav-num">{clips.length}</span>
+              </span>
             </button>
             {sources.map((source) => (
               <button
@@ -268,8 +270,10 @@ export function Library() {
                 aria-current={view.sourceId === source.id ? 'page' : undefined}
                 onClick={() => change({ sourceId: view.sourceId === source.id ? null : source.id, saved: false })}
               >
-                {source.name}
-                <span className="lib-nav-num">{perSource.get(source.id) ?? 0}</span>
+                <span className="lib-nav-label">
+                  {source.name}{' '}
+                  <span className="lib-nav-num">{perSource.get(source.id) ?? 0}</span>
+                </span>
               </button>
             ))}
           </nav>
