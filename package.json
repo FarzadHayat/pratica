@@ -10,6 +10,7 @@
     "start": "node server/main.ts",
     "build": "tsc -b && vite build",
     "build:static": "VITE_STANDALONE=1 tsc -b && VITE_STANDALONE=1 vite build",
+    "deploy": "pnpm build:static && npx -y wrangler deploy && pnpm build",
     "lint": "oxlint src server shared",
     "test": "vitest run"
   },

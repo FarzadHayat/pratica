@@ -2,7 +2,7 @@
 
 A local-first video player for drilling dance moves from your own clips and saved Instagram collections.
 
-**Try it now (no server, nothing uploaded):** https://farzadhayat.github.io/pratica/
+**Try it now (no server, nothing uploaded):** https://pratica.farzadhayat.dev
 
 ![Prática library](docs/library.png)
 
@@ -17,7 +17,7 @@ A local-first video player for drilling dance moves from your own clips and save
 
 ## Option 1: Zero-backend web app (recommended)
 
-Open https://farzadhayat.github.io/pratica/ in any browser and pick videos, pick a folder, or drop video files onto the page. Everything stays in your browser with nothing uploaded.
+Open https://pratica.farzadhayat.dev in any browser and pick videos, pick a folder, or drop video files onto the page. Everything stays in your browser with nothing uploaded.
 
 ### Pulling your own Instagram collections (companion extension)
 
@@ -26,7 +26,7 @@ Because Instagram blocks direct browser requests from other sites, Prática incl
 1. Download or clone this repository.
 2. Open `chrome://extensions` (Chrome, Chromium, Brave, or Edge), turn on **Developer mode**, and click **Load unpacked** -> select the `extension/` folder.
 3. Open any saved collection or reel on `instagram.com` while signed in.
-4. Click the Prática extension icon and press **Send to Prática** (already points to `https://farzadhayat.github.io/pratica/`, or change it to your own deployment).
+4. Click the Prática extension icon and press **Send to Prática** (already points to `https://pratica.farzadhayat.dev/`, or change it to your own deployment).
 
 You can also deploy your own static copy anywhere (GitHub Pages, Cloudflare Pages, Netlify):
 

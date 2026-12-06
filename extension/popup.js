@@ -1,4 +1,4 @@
-const DEFAULT_URL = 'https://farzadhayat.github.io/pratica/'
+const DEFAULT_URL = 'https://pratica.farzadhayat.dev/'
 const URL_KEY = 'praticaAppUrl'
 
 const targetLabel = document.getElementById('target-label')

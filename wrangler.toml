@@ -1,0 +1,9 @@
+name = "pratica"
+compatibility_date = "2026-12-06"
+routes = [
+  { pattern = "pratica.farzadhayat.dev", custom_domain = true }
+]
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"

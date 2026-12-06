@@ -1,7 +1,7 @@
 // Extension background worker. Coordinates reading a collection from the Instagram tab,
 // downloading videos without CORS blocks, and transferring them into the Prática tab.
 
-const DEFAULT_APP_URL = 'https://farzadhayat.github.io/pratica/'
+const DEFAULT_APP_URL = 'https://pratica.farzadhayat.dev/'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const jitter = (min, max) => min + Math.random() * (max - min)
 
