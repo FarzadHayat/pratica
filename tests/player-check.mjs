@@ -98,13 +98,17 @@ const video = (page, fn) => page.evaluate(`(${fn})(document.querySelector('.pl-v
   check('mirror remembered', patches.some((p) => p.prefs?.mirror === true))
 
   // Pause between repeats
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.waitForTimeout(150)
-  await page.screenshot({ path: `${out}/desktop-options.png` })
-  await page.getByText('2 s', { exact: true }).click()
-  await page.keyboard.press('Escape')
+  const loopSettings = page.getByTitle('Loop settings')
+  await loopSettings.click()
+  const pause = page.getByRole('group', { name: 'Pause between repeats' })
+  await pause.getByRole('button', { name: 'Longer pause' }).click()
+  await pause.getByText('2 s', { exact: true }).waitFor()
+  await page.screenshot({ path: `${out}/desktop-loop-settings.png` })
+  await loopSettings.click()
+  await pause.waitFor({ state: 'hidden' })
+  const countdown = page.getByRole('status').filter({ hasText: 'Next repeat in' })
   await video(page, (v) => { v.currentTime = 4.6; v.play() })
-  await page.waitForSelector('.pl-count', { timeout: 3000 })
+  await countdown.waitFor({ timeout: 3000 })
   check('countdown shows between repeats', true)
   check('paused during countdown', await video(page, (v) => v.paused))
   await page.screenshot({ path: `${out}/desktop-countdown.png` })
@@ -187,11 +191,15 @@ const video = (page, fn) => page.evaluate(`(${fn})(document.querySelector('.pl-v
 
   // Seeking during the pause between repeats carries on playing.
   await page.locator('.tl-tape').click()
-  await page.evaluate((t) => { document.querySelector('.pl-video').currentTime = t }, movedEnd - 0.4)
-  await page.waitForSelector('.pl-count', { timeout: 4000 })
+  await page.evaluate((t) => {
+    const clip = document.querySelector('.pl-video')
+    clip.currentTime = t
+    return clip.play()
+  }, movedEnd - 0.4)
+  await countdown.waitFor({ timeout: 4000 })
   await page.keyboard.press('ArrowLeft')
   await page.waitForTimeout(300)
-  check('seeking during the countdown clears it', (await page.locator('.pl-count').count()) === 0)
+  check('seeking during the countdown clears it', (await countdown.count()) === 0)
   check('seeking during the countdown keeps playing', await video(page, (v) => !v.paused))
   await page.keyboard.press('Space')
 

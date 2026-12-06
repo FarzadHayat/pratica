@@ -1,6 +1,7 @@
 // Mounts the player alone against a generated test video, for browser checks.
 import { createRoot } from 'react-dom/client'
 import { DEFAULT_PREFS, type Clip } from '../shared/types'
+import { useSaved } from '../src/lib/offline'
 import { useLibrary } from '../src/lib/store'
 import { Player } from '../src/player/Player'
 import '../src/styles.css'
@@ -31,4 +32,5 @@ const clip: Clip = {
 }
 
 useLibrary.setState({ clips: [clip], sources: [], loaded: true })
+void useSaved.getState().init()
 createRoot(document.getElementById('root')!).render(<Player clipId="test" />)
