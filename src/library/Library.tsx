@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Clip, SourceKind } from '../../shared/types'
+import { canOfferExtensionSetup } from '../lib/extensionBridge'
 import { formatBytes } from '../lib/format'
 import { offlineSupported, totalBytes, useSaved } from '../lib/offline'
 import { applyRoomSample, samplePosterColor } from '../lib/roomColor'
@@ -421,9 +422,11 @@ export function Library() {
               <button type="button" className="btn btn-raised" onClick={pickFolder}>
                 Pick a folder
               </button>
-              <button type="button" className="btn btn-raised" aria-haspopup="dialog" onClick={() => setLocalDialogOpen(true)}>
-                {extensionVersion ? 'Import from Instagram' : 'Get Instagram extension'}
-              </button>
+              {(extensionVersion || canOfferExtensionSetup()) && (
+                <button type="button" className="btn btn-raised" aria-haspopup="dialog" onClick={() => setLocalDialogOpen(true)}>
+                  {extensionVersion ? 'Import from Instagram' : 'Get Instagram extension'}
+                </button>
+              )}
             </div>
           </section>
         )}

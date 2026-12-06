@@ -4,6 +4,15 @@
 
 export const BRIDGE_CHANNEL = 'pratica-extension'
 
+/** The unpacked ZIP install flow is supported on desktop browsers. */
+export function canOfferExtensionSetup(): boolean {
+  const browser = navigator as Navigator & { userAgentData?: { platform?: string } }
+  const platform = browser.userAgentData?.platform || browser.platform
+  const mobile = /Android|iPhone|iPad|iPod/i.test(`${platform} ${browser.userAgent}`)
+  const iPadInDesktopMode = browser.platform === 'MacIntel' && browser.maxTouchPoints > 1
+  return !mobile && !iPadInDesktopMode
+}
+
 export interface ExtensionClipPayload {
   id: string
   caption: string

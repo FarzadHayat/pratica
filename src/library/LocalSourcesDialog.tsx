@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Source } from '../../shared/types'
+import { canOfferExtensionSetup } from '../lib/extensionBridge'
 import { formatBytes } from '../lib/format'
 import { totalBytes, useSaved } from '../lib/offline'
 import { useLibrary } from '../lib/store'
@@ -62,36 +63,38 @@ export function LocalSourcesDialog({ onPickFiles, onPickFolder, onClose }: Props
       </div>
       <p className="lib-help">Videos stay in this browser. Nothing is uploaded.</p>
 
-      <div className="lib-settings">
-        <h2>Instagram collections</h2>
-        {extensionVersion ? (
-          <>
-            <p className="lib-ext-ready">
-              Extension connected (v{extensionVersion}). Open a saved collection or reel on Instagram and click the Prática icon.
-            </p>
-            <div>
-              <a className="btn" href="https://www.instagram.com/" target="_blank" rel="noreferrer">
-                Open Instagram
-              </a>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="lib-help">Import your saved Instagram videos with desktop Chrome, Chromium, Brave, or Edge.</p>
-            <div>
-              <a className="btn btn-raised" href={`${import.meta.env.BASE_URL}pratica-extension.zip`} download>
-                Download extension (ZIP)
-              </a>
-            </div>
-            <ol className="lib-ext-steps" role="list">
-              <li>Unzip the download to get the <code>pratica-extension</code> folder.</li>
-              <li>Open your browser’s Extensions page. In Chrome, type <code>chrome://extensions</code> in the address bar.</li>
-              <li>Turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the unzipped folder.</li>
-              <li>Open a saved collection or reel on Instagram. Click the Prática extension icon, then <strong>Send to Prática</strong>.</li>
-            </ol>
-          </>
-        )}
-      </div>
+      {(extensionVersion || canOfferExtensionSetup()) && (
+        <div className="lib-settings">
+          <h2>Instagram collections</h2>
+          {extensionVersion ? (
+            <>
+              <p className="lib-ext-ready">
+                Extension connected (v{extensionVersion}). Open a saved collection or reel on Instagram and click the Prática icon.
+              </p>
+              <div>
+                <a className="btn" href="https://www.instagram.com/" target="_blank" rel="noreferrer">
+                  Open Instagram
+                </a>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="lib-help">Import your saved Instagram videos with desktop Chrome, Chromium, Brave, or Edge.</p>
+              <div>
+                <a className="btn btn-raised" href={`${import.meta.env.BASE_URL}pratica-extension.zip`} download>
+                  Download extension (ZIP)
+                </a>
+              </div>
+              <ol className="lib-ext-steps" role="list">
+                <li>Unzip the download to get the <code>pratica-extension</code> folder.</li>
+                <li>Open your browser’s Extensions page. In Chrome, type <code>chrome://extensions</code> in the address bar.</li>
+                <li>Turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the unzipped folder.</li>
+                <li>Open a saved collection or reel on Instagram. Click the Prática extension icon, then <strong>Send to Prática</strong>.</li>
+              </ol>
+            </>
+          )}
+        </div>
+      )}
 
       {sources.length > 0 && (
         <div className="lib-settings">

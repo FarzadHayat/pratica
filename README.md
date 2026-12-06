@@ -35,6 +35,8 @@ pnpm install
 pnpm build:static
 ```
 
+Deploy the contents of `dist-static/`.
+
 Set `VITE_BASE=/your-subpath/` if hosting under a subpath.
 
 ## Option 2: Local server (PC + phone remote + smooth practice copies)

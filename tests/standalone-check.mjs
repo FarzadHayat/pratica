@@ -1,6 +1,6 @@
-// Standalone (zero-backend) check: serves dist/ as plain static files with no Node API server.
-// Usage: pnpm build && TMPDIR=/tmp node tests/standalone-check.mjs [outDir]
-import { chromium } from 'playwright'
+// Standalone check: serves dist-static/ as plain static files with no Node API server.
+// Usage: pnpm build:static && TMPDIR=/tmp node tests/standalone-check.mjs [outDir]
+import { chromium, devices } from 'playwright'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -11,8 +11,8 @@ import { unzipSync } from 'fflate'
 const root = resolve(import.meta.dirname, '..')
 const [out = join(root, 'test-data/standalone')] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
-const distDir = join(root, 'dist')
-if (!existsSync(join(distDir, 'index.html'))) throw new Error('Run pnpm build first')
+const distDir = join(root, 'dist-static')
+if (!existsSync(join(distDir, 'index.html'))) throw new Error('Run pnpm build:static first')
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -68,6 +68,20 @@ try {
     executablePath: process.env.CHROME ?? '/usr/bin/chromium',
     args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'],
   })
+  for (const device of ['Pixel 7', 'iPhone 13']) {
+    const mobile = await browser.newContext(devices[device])
+    const phone = await mobile.newPage()
+    await phone.goto(base)
+    await phone.getByRole('heading', { name: 'Add your dance videos' }).waitFor()
+    check(`${device} landing page hides extension setup`, await phone.getByRole('button', { name: 'Get Instagram extension' }).count() === 0)
+    await phone.getByRole('button', { name: 'Add videos' }).click()
+    const addVideos = phone.getByRole('dialog', { name: 'Add videos' })
+    check(`${device} can still pick videos without extension setup`,
+      await addVideos.getByRole('button', { name: 'Pick videos' }).isVisible() &&
+      await addVideos.getByRole('link', { name: 'Download extension (ZIP)' }).count() === 0)
+    await phone.screenshot({ path: `${out}/add-videos-${device.replaceAll(' ', '-').toLowerCase()}.png` })
+    await mobile.close()
+  }
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   const page = await context.newPage()
   page.on('pageerror', (err) => check('no page errors', false, err.message))
