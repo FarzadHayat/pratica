@@ -11,5 +11,5 @@ createRoot(document.getElementById('root')!).render(
 
 // Keeps the app and the library on this device for when the computer cannot be reached.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  void navigator.serviceWorker.register('/sw.js').catch(() => {})
+  void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
 }

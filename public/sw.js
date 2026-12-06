@@ -3,6 +3,7 @@
 // reads them from the clips cache itself and plays them from a blob URL.
 // The build fills in BUILD and ASSETS (see vite.config.ts).
 
+const BASE = '/'
 const BUILD = 'dev'
 const ASSETS = []
 
@@ -14,7 +15,15 @@ const KEEP = new Set([SHELL, DATA, CLIPS])
 
 // The computer being off over Tailscale can make a request hang instead of failing.
 const TIMEOUT_MS = 3000
-const STATIC = ['/', '/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/icons/apple-touch-icon.png']
+const STATIC = [
+  '',
+  'favicon.svg',
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/apple-touch-icon.png',
+].map((p) => `${BASE}${p}`)
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -39,7 +48,7 @@ function networkFirst(event, cacheName, key, mark) {
   const fresh = fetch(event.request).then(async (res) => {
     // A navigation can land on a file; only the page itself stands in for the shell.
     const html = (res.headers.get('content-type') || '').startsWith('text/html')
-    if (res.ok && (key !== '/' || html)) {
+    if (res.ok && (key !== BASE || html)) {
       const cache = await caches.open(cacheName)
       await cache.put(key, res.clone())
     }
@@ -99,11 +108,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(event, SHELL, '/', false))
-  } else if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(networkFirst(event, SHELL, BASE, false))
+  } else if (url.pathname.startsWith(`${BASE}assets/`)) {
     // Hashed file names never change content.
     event.respondWith(cacheFirst(request, SHELL))
-  } else if (url.pathname === '/api/library') {
+  } else if (url.pathname === `${BASE}api/library` || url.pathname === '/api/library') {
     event.respondWith(networkFirst(event, DATA, '/api/library', true))
   } else if (/^\/media\/[^/]+\/poster\.jpg$/.test(url.pathname)) {
     // Posters of saved clips are in the clips cache; others go to the computer as usual.

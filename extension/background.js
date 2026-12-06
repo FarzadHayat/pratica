@@ -1,7 +1,7 @@
 // Extension background worker. Coordinates reading a collection from the Instagram tab,
 // downloading videos without CORS blocks, and transferring them into the Prática tab.
 
-const DEFAULT_APP_URL = 'http://localhost:4747/'
+const DEFAULT_APP_URL = 'https://farzadhayat.github.io/pratica/'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const jitter = (min, max) => min + Math.random() * (max - min)
 
@@ -66,11 +66,17 @@ async function waitForTabLoad(tabId) {
 }
 
 async function ensurePraticaTab(appUrl) {
-  const origin = new URL(appUrl).origin
+  const parsed = new URL(appUrl)
+  const prefix = `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`
   const tabs = await chrome.tabs.query({})
   let tab = tabs.find((t) => {
     try {
-      return t.url && new URL(t.url).origin === origin
+      if (!t.url) return false
+      const u = new URL(t.url)
+      if (u.origin !== parsed.origin) return false
+      if (parsed.pathname === '/' || parsed.pathname === '') return true
+      const path = `${u.origin}${u.pathname.replace(/\/+$/, '')}`
+      return path === prefix || path.startsWith(`${prefix}/`)
     } catch {
       return false
     }
