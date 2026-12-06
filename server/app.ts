@@ -191,7 +191,7 @@ export function createApp(config: Config) {
       // Scanning our own files would turn every practice copy into a new clip.
       const data = resolve(config.dataDir)
       if (location === data || location.startsWith(data + sep)) {
-        return bad(c, 'That folder is where Espelho keeps its own files. Pick the folder your videos are in.')
+        return bad(c, 'That folder is where Prática keeps its own files. Pick the folder your videos are in.')
       }
     }
     if (store.get('SELECT 1 FROM sources WHERE location = ?', location)) return bad(c, 'That source is already added')

@@ -1,4 +1,4 @@
-// Espelho service worker. Keeps the app shell and the last library on the device so the app
+// Prática service worker. Keeps the app shell and the last library on the device so the app
 // opens with no connection to the computer. Saved clip videos are not handled here: the page
 // reads them from the clips cache itself and plays them from a blob URL.
 // The build fills in BUILD and ASSETS (see vite.config.ts).
@@ -6,10 +6,10 @@
 const BUILD = 'dev'
 const ASSETS = []
 
-const SHELL = `espelho-shell-${BUILD}`
-const DATA = 'espelho-data'
+const SHELL = `practica-shell-${BUILD}`
+const DATA = 'practica-data'
 // Written by src/lib/offline.ts. Never deleted here: it holds what the dancer chose to keep.
-const CLIPS = 'espelho-clips'
+const CLIPS = 'practica-clips'
 const KEEP = new Set([SHELL, DATA, CLIPS])
 
 // The computer being off over Tailscale can make a request hang instead of failing.
@@ -29,7 +29,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((n) => n.startsWith('espelho-') && !KEEP.has(n)).map((n) => caches.delete(n))))
+      .then((names) => Promise.all(names.filter((n) => (n.startsWith('practica-') || n.startsWith('espelho-')) && !KEEP.has(n)).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()),
   )
 })
@@ -53,7 +53,7 @@ function networkFirst(event, cacheName, key, mark) {
     if (!mark) return cached
     // Tells the page this came from the device, not the computer.
     const headers = new Headers(cached.headers)
-    headers.set('x-espelho-offline', '1')
+    headers.set('x-practica-offline', '1')
     return new Response(cached.body, { status: cached.status, headers })
   }
 
@@ -69,7 +69,7 @@ function networkFirst(event, cacheName, key, mark) {
     fresh.then(
       (res) => {
         clearTimeout(timer)
-        // A server error (the computer answering 502 while Espelho is down) is worth replacing too.
+        // A server error (the computer answering 502 while Prática is down) is worth replacing too.
         if (res.status >= 500) void fallback().then((cached) => finish(cached) || finish(res))
         else finish(res)
       },

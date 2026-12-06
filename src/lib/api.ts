@@ -19,12 +19,12 @@ export class HttpError extends Error {
   }
 }
 
-/** The computer is off, asleep or out of reach, or Espelho on it is down. */
+/** The computer is off, asleep or out of reach, or Prática on it is down. */
 export const isUnreachable = (err: unknown) => !(err instanceof HttpError)
 
 // The computer being off over Tailscale can make a request hang instead of failing.
 const TIMEOUT_MS = 8000
-// What Tailscale or a proxy answers when the computer is there but Espelho is not.
+// What Tailscale or a proxy answers when the computer is there but Prática is not.
 const GATEWAY = new Set([502, 503, 504])
 
 let onReach: (reachable: boolean) => void = () => {}
@@ -51,7 +51,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('Not connected')
   }
   // The service worker answered from the copy kept on this device.
-  onReach(!res.headers.has('x-espelho-offline'))
+  onReach(!res.headers.has('x-practica-offline'))
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null
     throw new HttpError(body?.error ?? `Request failed (${res.status})`, res.status)

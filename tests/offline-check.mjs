@@ -22,7 +22,7 @@ const check = (name, ok, detail = '') => {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // A throwaway library: a folder with the test clip and a second, generated one.
-const scratch = mkdtempSync(join(tmpdir(), 'espelho-offline-'))
+const scratch = mkdtempSync(join(tmpdir(), 'practica-offline-'))
 const dataDir = join(scratch, 'data')
 const folder = join(scratch, 'Videos')
 mkdirSync(folder, { recursive: true })
@@ -49,7 +49,7 @@ const base = `http://127.0.0.1:${port}`
 let server = null
 async function startServer() {
   server = spawn(process.execPath, [join(root, 'server/main.ts')], {
-    env: { ...process.env, ESPELHO_DATA: dataDir, ESPELHO_PORT: String(port), ESPELHO_HOST: '127.0.0.1', LISTEN_FDS: '' },
+    env: { ...process.env, PRACTICA_DATA: dataDir, PRACTICA_PORT: String(port), PRACTICA_HOST: '127.0.0.1', LISTEN_FDS: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   server.stderr.on('data', (d) => process.stderr.write(`[server] ${d}`))
@@ -108,7 +108,7 @@ try {
   check('service worker controls the page', true)
   // The first visit fetched the library before the worker took over; the page keeps its own copy.
   const firstCopy = await page.waitForFunction(
-    async () => !!(await (await caches.open('espelho-data')).match('/api/library')),
+    async () => !!(await (await caches.open('practica-data')).match('/api/library')),
     null,
     { timeout: 5000 },
   ).then(() => true, () => false)
@@ -162,7 +162,7 @@ try {
     mirrored = (await library()).clips.find((c) => c.id === keep.id).prefs.mirror === true
   }
   check('online edit reached the server', mirrored)
-  await page.waitForFunction(() => localStorage.getItem('espelho.pending') === null, null, { timeout: 5000 })
+  await page.waitForFunction(() => localStorage.getItem('practica.pending') === null, null, { timeout: 5000 })
   await page.waitForTimeout(500)
   await page.evaluate(() => (location.hash = ''))
   await page.waitForSelector('.lib-grid')
@@ -217,7 +217,7 @@ try {
   await page.waitForTimeout(900)
   const speed = await video(() => document.querySelector('.pl-video').playbackRate)
   check('speed changed offline', Math.abs(speed - 1.05) < 0.001, String(speed))
-  const pending = await page.evaluate(() => localStorage.getItem('espelho.pending'))
+  const pending = await page.evaluate(() => localStorage.getItem('practica.pending'))
   check('edit waits on the device', !!pending && pending.includes('1.05'), pending ?? 'none')
   await page.screenshot({ path: `${out}/offline-player.png` })
 
@@ -253,7 +253,7 @@ try {
     reached = Math.abs((await library()).clips.find((c) => c.id === keep.id).prefs.speed - 1.05) < 0.001
   }
   check('waiting edit reached the server when it came back', reached, `after ${((Date.now() - backAt) / 1000).toFixed(1)} s`)
-  check('queue is empty afterwards', (await page.evaluate(() => localStorage.getItem('espelho.pending'))) === null)
+  check('queue is empty afterwards', (await page.evaluate(() => localStorage.getItem('practica.pending'))) === null)
   await page.waitForSelector('.lib-actions .btn')
   check('sync and sources come back', await page.getByRole('button', { name: 'Sources' }).isVisible())
   await context.close()

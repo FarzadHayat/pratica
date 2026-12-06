@@ -1,6 +1,6 @@
-# Espelho
+# Prática
 
-Practise dance moves from your saved videos. Espelho ("mirror" in Portuguese) keeps a library of clips from your Instagram saved collections and from folders on this computer, and plays them in a player built for drilling: loop a part, slow it down, mirror it, and watch yourself next to it.
+Practise dance moves from your saved videos. Prática ("practice session" in Portuguese) keeps a library of clips from your Instagram saved collections and from folders on this computer, and plays them in a player built for drilling: loop a part, slow it down, mirror it, and watch yourself next to it.
 
 ## Run it
 
@@ -24,14 +24,14 @@ The dev page also listens on this computer only. For a phone, use `tailscale ser
 
 Press Sources in the library.
 
-- Instagram collection: open the collection on instagram.com, copy the address, paste it. Espelho signs in with the cookies of the browser you pick, so stay logged in to Instagram there.
-- Folder: paste the path. Files in it are never changed or deleted. Espelho's own data folder cannot be a source.
+- Instagram collection: open the collection on instagram.com, copy the address, paste it. Prática signs in with the cookies of the browser you pick, so stay logged in to Instagram there.
+- Folder: paste the path. Files in it are never changed or deleted. Prática's own data folder cannot be a source.
 
-Sync is manual. Instagram syncs are paced slowly and stop at the first sign of a login check or rate limit. After a rate limit or a refused request, Instagram syncs are paused for 15 minutes. Restarting Espelho clears the pause.
+Sync is manual. Instagram syncs are paced slowly and stop at the first sign of a login check or rate limit. After a rate limit or a refused request, Instagram syncs are paused for 15 minutes. Restarting Prática clears the pause.
 
 A sync removes clips that left a collection or folder, but not when the result looks wrong:
 
-- Instagram lists none of the clips from before, or far fewer. This usually means another account is open in the browser. If you really took that many out, delete them in Espelho, or remove the source and add it again.
+- Instagram lists none of the clips from before, or far fewer. This usually means another account is open in the browser. If you really took that many out, delete them in Prática, or remove the source and add it again.
 - Part of a folder could not be read, for example a drive that is not connected.
 
 ## In the player
@@ -50,11 +50,11 @@ tailscale serve --bg --https=4747 http://127.0.0.1:4747
 
 ### Install and practise offline
 
-Open the address on the phone and use the browser's Add to Home Screen or Install. In a clip's Sections panel, Keep on device saves the video on the phone, so it plays with the computer off. Edits made with no connection wait on the phone and are sent when Espelho can be reached again.
+Open the address on the phone and use the browser's Add to Home Screen or Install. In a clip's Sections panel, Keep on device saves the video on the phone, so it plays with the computer off. Edits made with no connection wait on the phone and are sent when Prática can be reached again.
 
 ### Start on demand
 
-`espelho.socket` (a systemd user unit, kept in the dotfiles) holds port 4747 and starts the server when something opens it, so opening the address on the phone is all it takes. The server stops itself after 20 minutes with no requests, unless a sync or practice copy is still running. The computer has to be on and awake.
+`practica.socket` (a systemd user unit, kept in the dotfiles) holds port 4747 and starts the server when something opens it, so opening the address on the phone is all it takes. The server stops itself after 20 minutes with no requests, unless a sync or practice copy is still running. The computer has to be on and awake.
 
 ## Settings
 
@@ -62,12 +62,12 @@ Environment variables, all optional:
 
 | Name | Default | What it does |
 | --- | --- | --- |
-| `ESPELHO_PORT` | `4747` | Port |
-| `ESPELHO_HOST` | `127.0.0.1` | Address to listen on |
-| `ESPELHO_DATA` | `~/.local/share/espelho` | Library, downloads and practice copies |
-| `ESPELHO_ALLOWED_HOSTS` | none | Extra host names allowed to reach the server |
-| `ESPELHO_IDLE_MINUTES` | 20 | When started on demand, stop after this many minutes with no requests. 0 keeps it running |
-| `ESPELHO_SHARE_URL` | none | The https address shown for phones |
+| `PRACTICA_PORT` | `4747` | Port |
+| `PRACTICA_HOST` | `127.0.0.1` | Address to listen on |
+| `PRACTICA_DATA` | `~/.local/share/practica` | Library, downloads and practice copies |
+| `PRACTICA_ALLOWED_HOSTS` | none | Extra host names allowed to reach the server |
+| `PRACTICA_IDLE_MINUTES` | 20 | When started on demand, stop after this many minutes with no requests. 0 keeps it running |
+| `PRACTICA_SHARE_URL` | none | The https address shown for phones |
 
 ## Checks
 

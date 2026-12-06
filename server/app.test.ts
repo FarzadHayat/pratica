@@ -141,12 +141,12 @@ describe('folder sources', () => {
 
   it('stays out of its own data folder', async () => {
     const folder = tempDir()
-    const dataDir = join(folder, 'espelho-data')
+    const dataDir = join(folder, 'practica-data')
     const app = start({ dataDir })
     makeVideo(join(folder, 'lateral.mp4'))
     const own = await app.call('/api/sources', 'POST', { kind: 'folder', name: 'x', location: dataDir })
     expect(own.status).toBe(400)
-    expect(((await own.json()) as { error: string }).error).toContain('where Espelho keeps its own files')
+    expect(((await own.json()) as { error: string }).error).toContain('where Prática keeps its own files')
     expect((await app.call('/api/sources', 'POST', { kind: 'folder', name: 'x', location: join(dataDir, 'media') })).status).toBe(400)
 
     // A folder that holds the data folder is fine: practice copies in there are not picked up as clips.
@@ -268,7 +268,7 @@ describe('media', () => {
 
   it('finds media by clip id only', async () => {
     const { app } = await withFolder()
-    for (const path of ['/media/nope/video', '/media/..%2F..%2Fespelho.db/video', '/media/%2Fetc%2Fpasswd/poster.jpg', '/media/x/other']) {
+    for (const path of ['/media/nope/video', '/media/..%2F..%2Fpractica.db/video', '/media/%2Fetc%2Fpasswd/poster.jpg', '/media/x/other']) {
       expect((await app.call(path)).status).toBe(404)
     }
   })
@@ -357,8 +357,8 @@ describe('protection', () => {
   const hostOf = (app: App, host: string, path = '/api/library') => app.app.request(`http://${host}${path}`)
 
   it('only answers to known host names', async () => {
-    const app = start({ allowedHosts: ['espelho.lan'] })
-    for (const host of ['localhost', 'localhost:4747', '127.0.0.1:4747', '[::1]:4747', 'pc.tail1234.ts.net', 'espelho.lan:4747']) {
+    const app = start({ allowedHosts: ['practica.lan'] })
+    for (const host of ['localhost', 'localhost:4747', '127.0.0.1:4747', '[::1]:4747', 'pc.tail1234.ts.net', 'practica.lan:4747']) {
       expect((await hostOf(app, host)).status, host).toBe(200)
     }
     for (const host of ['evil.example', 'localhost.evil.example', 'ts.net.evil.example', '192.168.1.5:4747', 'evil.example:4747']) {
@@ -478,7 +478,7 @@ describe('web app', () => {
   it('serves the built files and falls back to the page for app routes', async () => {
     const dist = tempDir()
     mkdirSync(join(dist, 'assets'))
-    writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Espelho</title>')
+    writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Prática</title>')
     writeFileSync(join(dist, 'assets', 'app.js'), 'console.log(1)')
     writeFileSync(join(dist, 'manifest.webmanifest'), '{"id":"/"}')
     writeFileSync(join(dist, 'sw.js'), '')
@@ -486,8 +486,8 @@ describe('web app', () => {
 
     const page = await app.call('/')
     expect(page.headers.get('content-type')).toContain('text/html')
-    expect(await page.text()).toContain('Espelho')
-    expect(await (await app.call('/clip/f-123')).text()).toContain('Espelho')
+    expect(await page.text()).toContain('Prática')
+    expect(await (await app.call('/clip/f-123')).text()).toContain('Prática')
 
     const script = await app.call('/assets/app.js')
     expect(script.headers.get('content-type')).toContain('javascript')
@@ -506,7 +506,7 @@ describe('web app', () => {
 
     expect((await app.call('/assets/missing.js')).status).toBe(404)
     expect((await app.call('/api/nope')).status).toBe(404)
-    for (const path of ['/..%2Fespelho.db', '/%2e%2e/%2e%2e/etc/passwd', '/assets/..%2F..%2Fespelho.db']) {
+    for (const path of ['/..%2Fpractica.db', '/%2e%2e/%2e%2e/etc/passwd', '/assets/..%2F..%2Fpractica.db']) {
       const res = await app.call(path)
       expect(await res.text(), path).not.toContain('SQLite')
       expect(res.headers.get('content-type') ?? '', path).not.toContain('octet-stream')

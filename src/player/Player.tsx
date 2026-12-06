@@ -84,8 +84,8 @@ function useVideoSource(clip: Clip | undefined, canDecide: boolean, saved: boole
 const newId = () =>
   typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
-const CAM_KEY = 'espelho.camera'
-const PANEL_KEY = 'espelho.panel'
+const CAM_KEY = 'practica.camera'
+const PANEL_KEY = 'practica.panel'
 
 const readStored = (key: string) => {
   try {

@@ -28,7 +28,7 @@ import { SourcesDialog } from './SourcesDialog'
 import { useSync } from './useSync'
 import './library.css'
 
-const SCROLL_KEY = 'espelho.library.scroll'
+const SCROLL_KEY = 'practica.library.scroll'
 
 function writeSession(key: string, value: string) {
   try {
@@ -109,7 +109,7 @@ export function Library() {
   return (
     <div className="lib">
       <header className="lib-header">
-        <h1 className="lib-wordmark">Espelho</h1>
+        <h1 className="lib-wordmark">Prática</h1>
         <div className="lib-search" role="search">
           <label className="visually-hidden" htmlFor={searchId}>
             Search clips
@@ -344,7 +344,7 @@ export function Library() {
           onConfirm={() => void removeClip(deleting.id)}
           onClose={() => setDeleting(null)}
         >
-          {deleting.title} and its practice notes will be deleted from Espelho.
+          {deleting.title} and its practice notes will be deleted from Prática.
           {deleting.permalink === null && ' The file in your folder stays where it is.'}
         </ConfirmDialog>
       )}

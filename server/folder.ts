@@ -38,7 +38,7 @@ function note(trouble: Trouble, err: unknown) {
   if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') trouble.partial = true
 }
 
-/** `skip` is a folder to stay out of: Espelho's own data folder. */
+/** `skip` is a folder to stay out of: Prática's own data folder. */
 async function walk(dir: string, skip: string, trouble: Trouble, out: Found[] = []): Promise<Found[]> {
   const entries = await readdir(dir, { withFileTypes: true }).catch((err: unknown) => {
     note(trouble, err)

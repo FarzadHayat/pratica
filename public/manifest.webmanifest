@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Espelho",
-  "short_name": "Espelho",
+  "name": "Prática",
+  "short_name": "Prática",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

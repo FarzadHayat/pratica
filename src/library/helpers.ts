@@ -20,7 +20,7 @@ export const DEFAULT_VIEW: LibraryView = { search: '', sourceId: null, show: nul
 const NONE: ReadonlySet<string> = new Set()
 
 /** Where the library keeps its view for the session. The player reads it to find the next clip. */
-export const VIEW_KEY = 'espelho.library.view'
+export const VIEW_KEY = 'practica.library.view'
 
 // Session storage can be switched off in the browser. The library still works, it just forgets.
 export function readSession(key: string): string | null {

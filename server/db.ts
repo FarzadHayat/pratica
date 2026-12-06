@@ -1,4 +1,4 @@
-// Storage: the SQLite database plus the files Espelho owns inside the data dir.
+// Storage: the SQLite database plus the files Prática owns inside the data dir.
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -141,7 +141,7 @@ export function openStore(dataDir: string) {
     if (name.endsWith('.tmp')) rmSync(join(dirs.optimized, name), { force: true })
   }
 
-  const db = new DatabaseSync(join(dataDir, 'espelho.db'))
+  const db = new DatabaseSync(join(dataDir, 'practica.db'))
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;')
   const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
   for (let v = version; v < MIGRATIONS.length; v++) {
@@ -196,7 +196,7 @@ export function openStore(dataDir: string) {
       clipId,
     ).map((r) => r.source_id)
 
-  /** Deletes the clip and every file Espelho made for it. Never touches a file in a folder source. */
+  /** Deletes the clip and every file Prática made for it. Never touches a file in a folder source. */
   function dropClip(row: ClipRow) {
     rmSync(posterPath(row.id), { force: true })
     rmSync(optimizedPath(row.id), { force: true })
