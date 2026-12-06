@@ -256,6 +256,23 @@ try {
   check('queue is empty afterwards', (await page.evaluate(() => localStorage.getItem('pratica.pending'))) === null)
   await page.waitForSelector('.lib-actions .btn')
   check('sync and sources come back', await page.getByRole('button', { name: 'Sources' }).isVisible())
+
+  // Batch save the rest of the collection from the library toolbar at phone width, then check remove confirm.
+  const keepMore = page.getByRole('button', { name: /keep 1 more/i })
+  check('toolbar offers to keep remaining clips', await keepMore.isVisible())
+  await keepMore.click()
+  await page.waitForFunction(() => document.querySelectorAll('.lib-saved').length === 2, null, { timeout: 30000 })
+  check('batch save kept the rest of the collection', (await page.locator('.lib-saved').count()) === 2)
+  check('phone library with batch button has no sideways scroll', (await overflow()) <= 0)
+  await page.screenshot({ path: `${out}/phone-library-all-saved.png` })
+
+  // Removing the whole collection asks first.
+  await page.locator('.lib-toolbar-start button[aria-pressed="true"]').click()
+  const askMany = page.getByRole('dialog', { name: 'Remove 2 clips from this device?' })
+  check('removing a collection asks first', await askMany.isVisible())
+  await page.getByRole('button', { name: 'Remove' }).click()
+  await page.waitForFunction(() => document.querySelectorAll('.lib-saved').length === 0, null, { timeout: 10000 })
+  check('removing a collection clears all saved clips', (await page.locator('.lib-saved').count()) === 0)
   await context.close()
 } catch (err) {
   check('run without crashing', false, err instanceof Error ? err.stack : String(err))

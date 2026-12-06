@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMe
 import type { Clip, SourceKind } from '../../shared/types'
 import { remoteHref } from '../lib/route'
 import { formatBytes } from '../lib/format'
-import { totalBytes, useSaved } from '../lib/offline'
+import { offlineSupported, totalBytes, useSaved } from '../lib/offline'
 import { useLibrary } from '../lib/store'
 import { ClipTile } from './ClipTile'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -51,6 +51,12 @@ export function Library() {
   const removeClip = useLibrary((s) => s.removeClip)
   const online = useLibrary((s) => s.online)
   const sizes = useSaved((s) => s.sizes)
+  const batch = useSaved((s) => s.batch)
+  const batchError = useSaved((s) => s.batchError)
+  const saveMany = useSaved((s) => s.saveMany)
+  const cancelBatch = useSaved((s) => s.cancelBatch)
+  const dismissBatchError = useSaved((s) => s.dismissBatchError)
+  const removeMany = useSaved((s) => s.removeMany)
   const savedIds = useMemo(() => new Set(Object.keys(sizes)), [sizes])
   const sync = useSync()
   const searchId = useId()
@@ -59,6 +65,7 @@ export function Library() {
   const [savedView, setView] = useState<LibraryView>(() => parseView(readSession(VIEW_KEY)))
   const [sourcesKind, setSourcesKind] = useState<SourceKind | null>(null)
   const [deleting, setDeleting] = useState<Clip | null>(null)
+  const [removingClips, setRemovingClips] = useState<Clip[] | null>(null)
 
   // Until the library has loaded there are no sources to check the saved one against.
   const view = loaded ? withKnownSource(savedView, sources) : savedView
@@ -74,6 +81,11 @@ export function Library() {
     [clips, search, view.sourceId, view.show, view.saved, view.sort, savedIds],
   )
   const perSource = useMemo(() => countBySource(clips), [clips])
+  const unsavedCount = useMemo(() => shown.reduce((n, clip) => (clip.id in sizes ? n : n + 1), 0), [shown, sizes])
+  const shownBytes = useMemo(() => shown.reduce((sum, clip) => sum + (sizes[clip.id] ?? 0), 0), [shown, sizes])
+  const allShownSaved = shown.length > 0 && unsavedCount === 0
+  const showKeepAll = offlineSupported() && (!!batch || (shown.length > 0 && (online || allShownSaved)))
+  const removingBytes = removingClips ? removingClips.reduce((sum, clip) => sum + (sizes[clip.id] ?? 0), 0) : 0
 
   // Coming back from a clip lands where the dancer left the wall.
   const restored = useRef(false)
@@ -286,9 +298,45 @@ export function Library() {
             </div>
 
             <div className="lib-toolbar">
-              <p className="lib-count" aria-live="polite">
-                {clipCountLabel(shown.length)}
-              </p>
+              <div className="lib-toolbar-start">
+                <p className="lib-count" aria-live="polite">
+                  {clipCountLabel(shown.length)}
+                </p>
+                {showKeepAll && (
+                  <button
+                    type="button"
+                    className={batch ? 'btn btn-ghost' : 'btn'}
+                    aria-pressed={batch ? undefined : allShownSaved}
+                    disabled={!batch && !allShownSaved && !online}
+                    onClick={() => {
+                      if (batch) cancelBatch()
+                      else if (allShownSaved) setRemovingClips(shown)
+                      else void saveMany(shown)
+                    }}
+                  >
+                    {batch ? (
+                      'Cancel'
+                    ) : (
+                      <>
+                        <SavedIcon />
+                        {allShownSaved
+                          ? 'On this device'
+                          : shown.length === 1
+                            ? 'Keep on device'
+                            : unsavedCount === shown.length
+                              ? 'Keep all on device'
+                              : `Keep ${unsavedCount} more`}
+                        {allShownSaved && (
+                          <span className="lib-keep-size">
+                            <span className="visually-hidden">, using </span>
+                            {formatBytes(shownBytes)}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
               <div className="lib-sort">
                 <label htmlFor={sortId}>Sort</label>
                 <select
@@ -304,6 +352,26 @@ export function Library() {
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div className="lib-sync lib-batch" role="status" aria-live="polite" data-kind={batch ? 'running' : batchError ? 'error' : 'idle'}>
+              {batch && (
+                <>
+                  <span className="lib-sync-text">
+                    Saving {Math.min(batch.done + 1, batch.total)} of {batch.total}
+                  </span>
+                  <progress max={batch.total} value={batch.done} aria-label="Saving clips to this device" />
+                </>
+              )}
+              {!batch && batchError && (
+                <>
+                  <WarningIcon />
+                  <span className="lib-sync-text">{batchError}</span>
+                  <button type="button" className="btn btn-icon btn-ghost" aria-label="Dismiss" onClick={dismissBatchError}>
+                    <CloseIcon />
+                  </button>
+                </>
+              )}
             </div>
 
             {shown.length > 0 ? (
@@ -346,6 +414,23 @@ export function Library() {
         >
           {deleting.title} and its practice notes will be deleted from Prática.
           {deleting.permalink === null && ' The file in your folder stays where it is.'}
+        </ConfirmDialog>
+      )}
+
+      {removingClips && (
+        <ConfirmDialog
+          title={
+            removingClips.length === 1
+              ? 'Remove from this device?'
+              : `Remove ${removingClips.length} clips from this device?`
+          }
+          confirmLabel="Remove"
+          onConfirm={() => void removeMany(removingClips.map((c) => c.id))}
+          onClose={() => setRemovingClips(null)}
+        >
+          {removingClips.length === 1
+            ? `${removingClips[0].title}, ${formatBytes(removingBytes)}`
+            : `${formatBytes(removingBytes)} on this device`}
         </ConfirmDialog>
       )}
     </div>

@@ -50,7 +50,7 @@ tailscale serve --bg --https=4747 http://127.0.0.1:4747
 
 ### Install and practise offline
 
-Open the address on the phone and use the browser's Add to Home Screen or Install. In a clip's Sections panel, Keep on device saves the video on the phone, so it plays with the computer off. Edits made with no connection wait on the phone and are sent when Prática can be reached again.
+Open the address on the phone and use the browser's Add to Home Screen or Install. In a clip's Sections panel, Keep on device saves the video on the phone, or use Keep all on device in the library toolbar to save a whole collection at once. Saved clips play with the computer off, and edits made with no connection wait on the phone and are sent when Prática can be reached again.
 
 ### Start on demand
 
