@@ -139,3 +139,11 @@ export const StarIcon = ({ on }: { on: boolean }) => (
     />
   </Icon>
 )
+/** Kept on this device: an arrow down into a tray. */
+export const SavedIcon = () => (
+  <Icon>
+    <path d="M12 4v10" />
+    <path d="m7.5 9.5 4.5 4.5 4.5-4.5" />
+    <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+  </Icon>
+)

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import type { PlayerState, RemoteCommand } from '../../shared/types'
 import { api } from '../lib/api'
 import { formatSpeed } from '../lib/format'
+import { useRemoteEvents } from '../lib/remoteEvents'
 import { libraryHref } from '../lib/route'
+import { useLibrary } from '../lib/store'
 import { EMPTY_STATE, applyCommand, parseState, timeLabel } from './helpers'
 import {
   BackIcon,
@@ -20,43 +22,22 @@ import {
 } from './icons'
 import './remote.css'
 
-const RETRY_MS = 3000
-
-/** Follows the big screen. EventSource reconnects by itself; a hard close is retried by hand. */
+/** Follows the big screen, while the server can be reached. */
 function usePlayerState() {
   const [state, setState] = useState<PlayerState>(EMPTY_STATE)
   const [dropped, setDropped] = useState(false)
+  const online = useLibrary((s) => s.online)
 
-  useEffect(() => {
-    let events: EventSource | null = null
-    let retry: ReturnType<typeof setTimeout> | undefined
-    let gone = false
+  useRemoteEvents(online, {
+    open: () => setDropped(false),
+    error: () => setDropped(true),
+    state: (data) => {
+      const next = parseState(data)
+      if (next) setState(next)
+    },
+  })
 
-    const connect = () => {
-      events = new EventSource('/api/remote/events')
-      events.addEventListener('open', () => setDropped(false))
-      events.addEventListener('state', (event) => {
-        const next = parseState((event as MessageEvent<string>).data)
-        if (next) setState(next)
-      })
-      events.addEventListener('error', () => {
-        setDropped(true)
-        if (events?.readyState === EventSource.CLOSED && !gone) {
-          events.close()
-          retry = setTimeout(connect, RETRY_MS)
-        }
-      })
-    }
-    connect()
-
-    return () => {
-      gone = true
-      clearTimeout(retry)
-      events?.close()
-    }
-  }, [])
-
-  return { state, setState, dropped, setDropped }
+  return { state, setState, dropped: dropped && online, setDropped, online }
 }
 
 /** Keeps the phone screen on while the remote is showing. Quietly does nothing where it cannot. */
@@ -88,7 +69,7 @@ function useWakeLock() {
 }
 
 export function Remote() {
-  const { state, setState, dropped, setDropped } = usePlayerState()
+  const { state, setState, dropped, setDropped, online } = usePlayerState()
   useWakeLock()
 
   const send = useCallback(
@@ -115,7 +96,7 @@ export function Remote() {
           Library
         </a>
         <p className="rem-link" role="status" aria-live="polite">
-          {dropped ? 'Reconnecting' : ''}
+          {!online ? 'Not connected' : dropped ? 'Reconnecting' : ''}
         </p>
       </header>
 

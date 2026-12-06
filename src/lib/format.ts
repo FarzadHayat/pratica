@@ -16,3 +16,10 @@ export function formatSpeed(speed: number): string {
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
+
+/** 84_000_000 -> "84 MB", 1_234_000_000 -> "1.2 GB". */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1e6) return `${Math.max(0, Math.ceil(bytes / 1e3))} KB`
+  if (bytes < 1e9) return `${Math.round(bytes / 1e6)} MB`
+  return `${(bytes / 1e9).toFixed(1)} GB`
+}

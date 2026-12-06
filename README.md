@@ -48,6 +48,10 @@ The server only listens on this computer. To reach it from other devices, with t
 tailscale serve --bg --https=4747 http://127.0.0.1:4747
 ```
 
+### Install and practise offline
+
+Open the address on the phone and use the browser's Add to Home Screen or Install. In a clip's Sections panel, Keep on device saves the video on the phone, so it plays with the computer off. Edits made with no connection wait on the phone and are sent when Espelho can be reached again.
+
 ### Start on demand
 
 `espelho.socket` (a systemd user unit, kept in the dotfiles) holds port 4747 and starts the server when something opens it, so opening the address on the phone is all it takes. The server stops itself after 20 minutes with no requests, unless a sync or practice copy is still running. The computer has to be on and awake.
@@ -72,4 +76,5 @@ pnpm test
 pnpm lint
 node tests/player-check.mjs   # needs: pnpm exec vite --port 5799
 node tests/e2e-check.mjs http://localhost:4747
+node tests/offline-check.mjs  # after pnpm build; starts its own server
 ```

@@ -10,14 +10,51 @@ import type {
   SyncState,
 } from '../../shared/types'
 
+/** The server answered and said no. Anything else thrown by `request` means it was not reached. */
+export class HttpError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** The computer is off, asleep or out of reach, or Espelho on it is down. */
+export const isUnreachable = (err: unknown) => !(err instanceof HttpError)
+
+// The computer being off over Tailscale can make a request hang instead of failing.
+const TIMEOUT_MS = 8000
+// What Tailscale or a proxy answers when the computer is there but Espelho is not.
+const GATEWAY = new Set([502, 503, 504])
+
+let onReach: (reachable: boolean) => void = () => {}
+
+/** Hears whether each request reached the server. */
+export function watchReach(listener: (reachable: boolean) => void) {
+  onReach = listener
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
-    headers: init?.body ? { 'content-type': 'application/json' } : undefined,
-  })
+  let res: Response
+  try {
+    res = await fetch(path, {
+      ...init,
+      headers: init?.body ? { 'content-type': 'application/json' } : undefined,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+  } catch {
+    onReach(false)
+    throw new Error('Not connected')
+  }
+  if (GATEWAY.has(res.status)) {
+    onReach(false)
+    throw new Error('Not connected')
+  }
+  // The service worker answered from the copy kept on this device.
+  onReach(!res.headers.has('x-espelho-offline'))
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null
-    throw new Error(body?.error ?? `Request failed (${res.status})`)
+    throw new HttpError(body?.error ?? `Request failed (${res.status})`, res.status)
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
 }

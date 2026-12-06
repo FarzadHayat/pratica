@@ -95,3 +95,24 @@ export const WarningIcon = () => (
     <path d="M12 17.2v.1" />
   </Icon>
 )
+
+/** Kept on this device: an arrow down into a tray. */
+export const SavedIcon = () => (
+  <Icon>
+    <path d="M12 4v10" />
+    <path d="m7.5 9.5 4.5 4.5 4.5-4.5" />
+    <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+  </Icon>
+)
+
+export const OfflineIcon = () => (
+  <Icon>
+    <path d="M2 8.8a15 15 0 0 1 4.2-2.6" />
+    <path d="M10.7 5.1A15 15 0 0 1 22 8.8" />
+    <path d="M5 12.6a10 10 0 0 1 5.2-2.5" />
+    <path d="M16.5 11a10 10 0 0 1 2.5 1.6" />
+    <path d="M8.5 16.1a5 5 0 0 1 7 0" />
+    <path d="M12 20h.01" />
+    <path d="m3 3 18 18" />
+  </Icon>
+)

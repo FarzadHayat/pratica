@@ -23,7 +23,9 @@ let lastRequest = Date.now()
 
 const server = createAdaptorServer({
   fetch: (req, bindings) => {
-    lastRequest = Date.now()
+    // A playing tab reports its state every second. That alone is not someone using Espelho,
+    // so a player left looping in a forgotten tab does not keep the computer awake.
+    if (new URL(req.url).pathname !== '/api/remote/state') lastRequest = Date.now()
     return espelho.app.fetch(req, bindings)
   },
 })
@@ -52,8 +54,12 @@ let closing = false
 function shutdown() {
   if (closing) return
   closing = true
-  server.close()
-  void espelho.close().finally(() => process.exit(0))
+  // Stop taking requests, say goodbye on the remote streams, and exit once the last one has gone.
+  const drained = new Promise<void>((resolve) => server.close(() => resolve()))
+  void espelho
+    .close()
+    .then(() => drained)
+    .finally(() => process.exit(0))
   // Open video streams must not keep the process alive.
   setTimeout(() => process.exit(0), 2000).unref()
 }

@@ -2,9 +2,10 @@ import { memo, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { Clip, PracticeStatus } from '../../shared/types'
 import { formatTime } from '../lib/format'
 import { clipHref } from '../lib/route'
+import { useSaved } from '../lib/offline'
 import { useLibrary } from '../lib/store'
 import { STATUSES, STATUS_LABEL } from './helpers'
-import { CheckIcon, MoreIcon, NextIcon, PencilIcon, TrashIcon } from './icons'
+import { CheckIcon, MoreIcon, NextIcon, PencilIcon, SavedIcon, TrashIcon } from './icons'
 
 const PREVIEW_DELAY_MS = 400
 
@@ -22,6 +23,10 @@ interface Props {
 
 export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
   const patchClip = useLibrary((s) => s.patchClip)
+  const online = useLibrary((s) => s.online)
+  const saved = useSaved((s) => clip.id in s.sizes)
+  // With no connection only clips kept on this device can play.
+  const unavailable = !online && !saved
   const menuId = useId()
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
@@ -35,7 +40,7 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
   useEffect(() => () => clearTimeout(previewTimer.current), [])
 
   const armPreview = () => {
-    if (preview || !previewsAllowed()) return
+    if (preview || !online || !previewsAllowed()) return
     clearTimeout(previewTimer.current)
     previewTimer.current = setTimeout(() => setPreview(true), PREVIEW_DELAY_MS)
   }
@@ -73,6 +78,7 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
     <li
       className="lib-tile"
       data-removed={clip.removed || undefined}
+      data-unavailable={unavailable || undefined}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') armPreview()
       }}
@@ -94,6 +100,12 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
             aria-hidden="true"
             onPlaying={() => setPreviewPlaying(true)}
           />
+        )}
+        {saved && (
+          <span className="lib-saved">
+            <SavedIcon />
+            <span className="visually-hidden">On this device</span>
+          </span>
         )}
         <span className="lib-duration">
           <span className="visually-hidden">Length </span>
@@ -122,6 +134,8 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
               }}
             />
           </form>
+        ) : unavailable ? (
+          <span className="lib-tile-link">{clip.title}</span>
         ) : (
           <a
             className="lib-tile-link"
@@ -141,6 +155,7 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
           </span>
         </div>
         {clip.removed && <span className="lib-removed">No longer in your sources</span>}
+        {unavailable && <span className="lib-removed">Not on this device</span>}
       </div>
 
       <button
@@ -208,17 +223,19 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              className="lib-menu-item lib-menu-delete"
-              onClick={() => {
-                closeMenu()
-                onDelete(clip)
-              }}
-            >
-              <TrashIcon />
-              Delete clip
-            </button>
+            {online && (
+              <button
+                type="button"
+                className="lib-menu-item lib-menu-delete"
+                onClick={() => {
+                  closeMenu()
+                  onDelete(clip)
+                }}
+              >
+                <TrashIcon />
+                Delete clip
+              </button>
+            )}
           </>
         )}
       </div>

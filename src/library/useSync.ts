@@ -65,15 +65,18 @@ export function useSync() {
     return mine
   }, [])
 
-  // Pick up a run that was already going when the page opened.
+  // Pick up a run that was already going when the page opened. This is the only check: the
+  // server is polled only while a run is going, so an open page lets it stop when idle.
   useEffect(() => {
     const mine = begin()
-    api
-      .syncState()
-      .then((state) => {
-        if (isRunning(state)) void follow(state, mine)
-      })
-      .catch(() => {})
+    if (useLibrary.getState().online) {
+      api
+        .syncState()
+        .then((state) => {
+          if (isRunning(state)) void follow(state, mine)
+        })
+        .catch(() => {})
+    }
     return () => {
       token.current = null
       clearTimeout(timer.current)

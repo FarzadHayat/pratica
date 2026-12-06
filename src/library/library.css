@@ -69,6 +69,20 @@
   text-decoration: none;
 }
 
+.lib-offline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--chalk-dim);
+}
+
+.lib-offline svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
+
 /* On a narrow phone the three actions keep their names for screen readers and show icons only. */
 @media (max-width: 26rem) {
   .lib-actions .btn {
@@ -210,6 +224,12 @@
   scroll-snap-align: start;
 }
 
+.lib-chips .chip svg {
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  flex: none;
+}
+
 .lib-chip-count {
   font-weight: 500;
   opacity: 0.7;
@@ -303,8 +323,27 @@
   opacity: 1;
 }
 
-.lib-tile[data-removed] .lib-poster img {
+.lib-tile[data-removed] .lib-poster img,
+.lib-tile[data-unavailable] .lib-poster img {
   filter: grayscale(0.85) brightness(0.7);
+}
+
+/* Kept on this device. A shape on the poster, with its name for screen readers. */
+.lib-saved {
+  position: absolute;
+  inset-block-end: 0.4rem;
+  inset-inline-start: 0.4rem;
+  display: grid;
+  place-items: center;
+  padding: 0.2em;
+  border-radius: var(--radius-s);
+  background: rgb(10 6 16 / 0.78);
+  color: var(--you);
+}
+
+.lib-saved svg {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
 }
 
 .lib-duration {

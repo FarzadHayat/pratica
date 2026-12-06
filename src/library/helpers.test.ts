@@ -104,6 +104,14 @@ describe('filterClips', () => {
     expect(ids(filterClips(clips, { search: 'clip', sourceId: 'lambada', show: 'queued' }))).toEqual(['c'])
     expect(ids(filterClips(clips, { search: 'nope', sourceId: 'lambada', show: 'queued' }))).toEqual([])
   })
+
+  it('keeps only clips on this device when asked', () => {
+    const saved = new Set(['b', 'd'])
+    expect(ids(filterClips(clips, { ...all, saved: true }, saved))).toEqual(['b', 'd'])
+    expect(ids(filterClips(clips, { ...all, saved: true, show: 'queued' }, saved))).toEqual([])
+    expect(ids(filterClips(clips, { ...all, saved: false }, saved))).toEqual(['a', 'b', 'c', 'd'])
+    expect(isFiltered({ ...DEFAULT_VIEW, saved: true })).toBe(true)
+  })
 })
 
 describe('sortClips', () => {
@@ -191,8 +199,12 @@ describe('parseView', () => {
   })
 
   it('reads back a saved view', () => {
-    const view = { search: 'boneca', sourceId: 'zouk', show: 'queued', sort: 'shortest' } as const
+    const view = { search: 'boneca', sourceId: 'zouk', show: 'queued', saved: true, sort: 'shortest' } as const
     expect(parseView(JSON.stringify(view))).toEqual(view)
+  })
+
+  it('reads a view saved before the device filter existed', () => {
+    expect(parseView(JSON.stringify({ search: '', sourceId: null, show: null, sort: 'added' }))).toEqual(DEFAULT_VIEW)
   })
 
   it('drops values it does not know', () => {

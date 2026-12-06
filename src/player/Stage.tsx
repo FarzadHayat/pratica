@@ -8,16 +8,18 @@ import { zoomAt } from './loop'
 
 interface Props {
   clip: Clip
+  /** The server's video, or a blob URL for a copy kept on this device. */
+  src: string
   engine: Engine | null
   videoRef: RefObject<HTMLVideoElement | null>
   camMode: CamMode
 }
 
-export function Stage({ clip, engine, videoRef, camMode }: Props) {
+export function Stage({ clip, src, engine, videoRef, camMode }: Props) {
   return (
     <div className="pl-stage" data-cam={camMode}>
       <div className="pl-view pl-view-clip">
-        <ClipPicture clip={clip} engine={engine} videoRef={videoRef} />
+        <ClipPicture clip={clip} src={src} engine={engine} videoRef={videoRef} />
         {engine && <Hud engine={engine} />}
       </div>
       {camMode === 'side' && <CameraSide />}
@@ -27,7 +29,7 @@ export function Stage({ clip, engine, videoRef, camMode }: Props) {
 }
 
 /** The clip itself, with tap to play, pinch or wheel to zoom, and drag to pan. */
-function ClipPicture({ clip, engine, videoRef }: Omit<Props, 'camMode'>) {
+function ClipPicture({ clip, src, engine, videoRef }: Omit<Props, 'camMode'>) {
   const frameRef = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef({ moved: false, pinch: 0, startZoom: 1 })
@@ -120,7 +122,7 @@ function ClipPicture({ clip, engine, videoRef }: Omit<Props, 'camMode'>) {
         <video
           ref={videoRef}
           className="pl-video"
-          src={clip.videoUrl}
+          src={src}
           poster={clip.posterUrl}
           playsInline
           preload="auto"

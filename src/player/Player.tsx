@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Clip, ClipPrefs, Section } from '../../shared/types'
 import { VIEW_KEY, neighbourClip, parseView, readSession, withKnownSource } from '../library/helpers'
 import { clipHref, libraryHref } from '../lib/route'
+import { savedVideoUrl, useSaved } from '../lib/offline'
 import { useLibrary } from '../lib/store'
 import { Dock } from './Dock'
 import { type CamMode, Engine, type EngineState } from './engine'
@@ -26,18 +27,58 @@ import './player.css'
 export function Player({ clipId }: { clipId: string }) {
   const clip = useLibrary((s) => s.clips.find((c) => c.id === clipId))
   const loaded = useLibrary((s) => s.loaded)
+  const online = useLibrary((s) => s.online)
+  const ready = useSaved((s) => s.ready)
+  const saved = useSaved((s) => clipId in s.sizes)
+  const src = useVideoSource(clip, ready && (saved || online), saved)
 
-  if (!clip) {
+  if (!clip || (src === null && ready && !online && !saved)) {
     return (
       <main className="pl-missing">
-        {loaded && <h1>That clip is not in the library</h1>}
+        {loaded && <h1>{clip ? 'Not on this device' : 'That clip is not in the library'}</h1>}
         <a className="btn" href={libraryHref}>
           Back to library
         </a>
       </main>
     )
   }
-  return <PlayerView clip={clip} />
+  if (src === null) return <main className="pl-missing" aria-busy="true" />
+  return <PlayerView clip={clip} src={src} />
+}
+
+/**
+ * Where the video comes from, settled once per clip: the copy on this device as a blob URL,
+ * or the server. Null until known, so the player never swaps sources mid-practice.
+ */
+function useVideoSource(clip: Clip | undefined, canDecide: boolean, saved: boolean): string | null {
+  const [src, setSrc] = useState<string | null>(null)
+  const clipId = clip?.id
+  const serverUrl = clip?.videoUrl
+
+  useEffect(() => {
+    if (src !== null || !clipId || !serverUrl || !canDecide) return
+    if (!saved) {
+      setSrc(serverUrl)
+      return
+    }
+    let gone = false
+    void savedVideoUrl(clipId).then((url) => {
+      if (gone) {
+        if (url) URL.revokeObjectURL(url)
+      } else setSrc(url ?? serverUrl)
+    })
+    return () => {
+      gone = true
+    }
+  }, [src, clipId, serverUrl, canDecide, saved])
+
+  useEffect(
+    () => () => {
+      if (src?.startsWith('blob:')) URL.revokeObjectURL(src)
+    },
+    [src],
+  )
+  return src
 }
 
 const newId = () =>
@@ -61,7 +102,7 @@ const store = (key: string, value: string) => {
   }
 }
 
-function PlayerView({ clip }: { clip: Clip }) {
+function PlayerView({ clip, src }: { clip: Clip; src: string }) {
   const patchClip = useLibrary((s) => s.patchClip)
   const rootRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -194,7 +235,7 @@ function PlayerView({ clip }: { clip: Clip }) {
         // Follow the library as the dancer left it: same filter, same order.
         const { clips, sources } = useLibrary.getState()
         const view = withKnownSource(parseView(readSession(VIEW_KEY)), sources)
-        const next = neighbourClip(clips, view, clipRef.current.id, delta)
+        const next = neighbourClip(clips, view, clipRef.current.id, delta, new Set(Object.keys(useSaved.getState().sizes)))
         if (next) location.hash = clipHref(next.id)
       },
     }),
@@ -284,7 +325,7 @@ function PlayerView({ clip }: { clip: Clip }) {
         </div>
       </header>
 
-      <Stage clip={clip} engine={engine} videoRef={videoRef} camMode={camMode} />
+      <Stage clip={clip} src={src} engine={engine} videoRef={videoRef} camMode={camMode} />
 
       {engine && panelOpen && (
         <SectionsPanel

@@ -304,7 +304,7 @@ export function createApp(config: Config) {
     sync,
     remote,
     async close() {
-      remote.close()
+      await remote.close()
       ingest.stop()
       await sync.stop()
       await ingest.idle()

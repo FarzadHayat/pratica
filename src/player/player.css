@@ -1005,6 +1005,63 @@
   border-block-start: 1px solid var(--line);
 }
 
+.sec-device {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: start;
+  inline-size: 100%;
+}
+
+.sec-device-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  inline-size: 100%;
+}
+
+.sec-size {
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--chalk-dim);
+}
+
+/* On the toggle, pressed or not, the size follows the label, a little quieter. */
+.btn .sec-size {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.sec-progress {
+  flex: 1 1 6rem;
+  max-inline-size: 12rem;
+  block-size: 0.375rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.sec-progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.sec-progress::-webkit-progress-value {
+  background: var(--you);
+  border-radius: 999px;
+}
+
+.sec-progress::-moz-progress-bar {
+  background: var(--you);
+  border-radius: 999px;
+}
+
+.sec-device-note {
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
 .sec-link {
   color: var(--chalk-dim);
   text-underline-offset: 0.2em;

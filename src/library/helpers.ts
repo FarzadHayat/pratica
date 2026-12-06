@@ -10,10 +10,14 @@ export interface LibraryView {
   search: string
   sourceId: string | null
   show: ShowFilter | null
+  /** Only clips kept on this device. */
+  saved: boolean
   sort: SortKey
 }
 
-export const DEFAULT_VIEW: LibraryView = { search: '', sourceId: null, show: null, sort: 'added' }
+export const DEFAULT_VIEW: LibraryView = { search: '', sourceId: null, show: null, saved: false, sort: 'added' }
+
+const NONE: ReadonlySet<string> = new Set()
 
 /** Where the library keeps its view for the session. The player reads it to find the next clip. */
 export const VIEW_KEY = 'espelho.library.view'
@@ -65,8 +69,13 @@ export function matchesSearch(clip: Clip, search: string): boolean {
   return words.every((word) => haystack.includes(word))
 }
 
-export function filterClips(clips: Clip[], view: Pick<LibraryView, 'search' | 'sourceId' | 'show'>): Clip[] {
+export function filterClips(
+  clips: Clip[],
+  view: Pick<LibraryView, 'search' | 'sourceId' | 'show'> & { saved?: boolean },
+  savedIds: ReadonlySet<string> = NONE,
+): Clip[] {
   return clips.filter((clip) => {
+    if (view.saved && !savedIds.has(clip.id)) return false
     if (view.sourceId !== null && !clip.sourceIds.includes(view.sourceId)) return false
     if (view.show === 'queued' && !clip.queued) return false
     if (view.show !== null && view.show !== 'queued' && clip.status !== view.show) return false
@@ -99,8 +108,8 @@ export function sortClips(clips: Clip[], sort: SortKey): Clip[] {
   return sorted.sort(newestFirst)
 }
 
-export function visibleClips(clips: Clip[], view: LibraryView): Clip[] {
-  return sortClips(filterClips(clips, view), view.sort)
+export function visibleClips(clips: Clip[], view: LibraryView, savedIds: ReadonlySet<string> = NONE): Clip[] {
+  return sortClips(filterClips(clips, view, savedIds), view.sort)
 }
 
 /**
@@ -108,8 +117,14 @@ export function visibleClips(clips: Clip[], view: LibraryView): Clip[] {
  * A clip the current filter hides (opened by link, or its status just changed) steps
  * through the whole library instead. Null when there is nowhere to go.
  */
-export function neighbourClip(clips: Clip[], view: LibraryView, currentId: string, delta: 1 | -1): Clip | null {
-  let list = visibleClips(clips, view)
+export function neighbourClip(
+  clips: Clip[],
+  view: LibraryView,
+  currentId: string,
+  delta: 1 | -1,
+  savedIds: ReadonlySet<string> = NONE,
+): Clip | null {
+  let list = visibleClips(clips, view, savedIds)
   if (!list.some((clip) => clip.id === currentId)) list = sortClips(clips, view.sort)
   const index = list.findIndex((clip) => clip.id === currentId)
   if (index === -1 || list.length < 2) return null
@@ -126,7 +141,7 @@ export function countBySource(clips: Clip[]): Map<string, number> {
 }
 
 export function isFiltered(view: LibraryView): boolean {
-  return view.search.trim() !== '' || view.sourceId !== null || view.show !== null
+  return view.search.trim() !== '' || view.sourceId !== null || view.show !== null || view.saved
 }
 
 /** Reads a saved view, ignoring anything it does not recognise. */
@@ -139,6 +154,7 @@ export function parseView(raw: string | null): LibraryView {
       search: typeof data.search === 'string' ? data.search : '',
       sourceId: typeof data.sourceId === 'string' ? data.sourceId : null,
       show: typeof data.show === 'string' && SHOW_VALUES.has(data.show) ? (data.show as ShowFilter) : null,
+      saved: data.saved === true,
       sort: typeof data.sort === 'string' && SORT_VALUES.has(data.sort) ? (data.sort as SortKey) : 'added',
     }
   } catch {

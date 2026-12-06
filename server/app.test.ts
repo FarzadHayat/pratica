@@ -446,6 +446,26 @@ describe('remote control', () => {
     stop.abort()
     await expect.poll(() => app.remote.listenerCount()).toBe(0)
   })
+  it('says bye to every open stream before closing, so pages do not wake it again', async () => {
+    const app = testApp()
+    const res = await app.app.request('http://localhost/api/remote/events')
+    const reader = res.body!.getReader()
+    let text = ''
+    const read = async () => {
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) return
+        text += new TextDecoder().decode(value)
+      }
+    }
+    const ended = read()
+    await expect.poll(() => app.remote.listenerCount()).toBe(1)
+    await app.close()
+    await ended
+    expect(text).toContain('event: bye')
+    expect(app.remote.listenerCount()).toBe(0)
+  })
+
   it('leaves no listener behind after a HEAD request', async () => {
     const app = start()
     const res = await app.app.request('http://localhost/api/remote/events', { method: 'HEAD' })
@@ -460,6 +480,8 @@ describe('web app', () => {
     mkdirSync(join(dist, 'assets'))
     writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Espelho</title>')
     writeFileSync(join(dist, 'assets', 'app.js'), 'console.log(1)')
+    writeFileSync(join(dist, 'manifest.webmanifest'), '{"id":"/"}')
+    writeFileSync(join(dist, 'sw.js'), '')
     const app = start({ distDir: dist })
 
     const page = await app.call('/')
@@ -471,6 +493,16 @@ describe('web app', () => {
     expect(script.headers.get('content-type')).toContain('javascript')
     expect(script.headers.get('cache-control')).toContain('immutable')
     await script.arrayBuffer()
+
+    // The install manifest and the service worker are files, not app routes, and must stay fresh.
+    const manifest = await app.call('/manifest.webmanifest')
+    expect(manifest.headers.get('content-type')).toBe('application/manifest+json')
+    expect(await manifest.json()).toMatchObject({ id: '/' })
+    const worker = await app.call('/sw.js')
+    expect(worker.headers.get('content-type')).toContain('javascript')
+    expect(worker.headers.get('cache-control')).toBe('no-cache')
+    await worker.arrayBuffer()
+    expect((await app.call('/missing.webmanifest')).status).toBe(404)
 
     expect((await app.call('/assets/missing.js')).status).toBe(404)
     expect((await app.call('/api/nope')).status).toBe(404)

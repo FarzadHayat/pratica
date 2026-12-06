@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useStore } from 'zustand'
 import type { Clip, PlayerState, RemoteCommand } from '../../shared/types'
 import { api } from '../lib/api'
+import { useRemoteEvents } from '../lib/remoteEvents'
+import { useLibrary } from '../lib/store'
 import type { CamMode, Engine, EngineState } from './engine'
 import { SPEED_STEP } from './loop'
 
@@ -216,10 +218,59 @@ export function useRemote(
   actionsRef.current = actions
   const sectionRef = useRef(sectionName)
   sectionRef.current = sectionName
+  // With no connection the remote stays quiet: nothing to hear, nobody to tell.
+  const online = useLibrary((s) => s.online)
+  const reportRef = useRef<() => void>(() => {})
+
+  const onCommand = (data: string) => {
+    if (!engine) return
+    let command: RemoteCommand
+    try {
+      command = JSON.parse(data) as RemoteCommand
+    } catch {
+      return
+    }
+    switch (command.type) {
+      case 'toggle':
+        engine.toggle()
+        break
+      case 'seek':
+        engine.seekBy(command.delta)
+        break
+      case 'restart':
+        engine.restart()
+        break
+      case 'speed':
+        engine.nudgeSpeed(command.delta)
+        break
+      case 'speed-set':
+        engine.setSpeed(command.value)
+        break
+      case 'mirror':
+        engine.toggleMirror()
+        break
+      case 'loop':
+        engine.toggleLoop()
+        break
+      case 'section':
+        engine.stepSection(command.delta)
+        break
+      case 'clip':
+        actionsRef.current.stepClip(command.delta)
+        break
+    }
+    // A command that changed nothing (play blocked by the browser) still gets an answer,
+    // so the phone does not keep showing what it hoped for.
+    reportRef.current()
+  }
+
+  const stream = useRemoteEvents(!!engine && online, { command: onCommand }, () => reportRef.current())
 
   useEffect(() => {
-    if (!engine) return
+    if (!engine || !online) return
     const report = () => {
+      // After the server said goodbye, reports wait until the page is used again.
+      if (!stream.awake()) return
       const s = engine.state
       const state: PlayerState = {
         clipId: clip.id,
@@ -240,52 +291,13 @@ export function useRemote(
       window.clearTimeout(queued)
       queued = window.setTimeout(report, 80)
     }
+    reportRef.current = reportSoon
     const unsubscribe = engine.store.subscribe(reportSoon)
 
-    const events = new EventSource('/api/remote/events')
-    events.addEventListener('command', (event) => {
-      let command: RemoteCommand
-      try {
-        command = JSON.parse((event as MessageEvent<string>).data) as RemoteCommand
-      } catch {
-        return
-      }
-      switch (command.type) {
-        case 'toggle':
-          engine.toggle()
-          break
-        case 'seek':
-          engine.seekBy(command.delta)
-          break
-        case 'restart':
-          engine.restart()
-          break
-        case 'speed':
-          engine.nudgeSpeed(command.delta)
-          break
-        case 'speed-set':
-          engine.setSpeed(command.value)
-          break
-        case 'mirror':
-          engine.toggleMirror()
-          break
-        case 'loop':
-          engine.toggleLoop()
-          break
-        case 'section':
-          engine.stepSection(command.delta)
-          break
-        case 'clip':
-          actionsRef.current.stepClip(command.delta)
-          break
-      }
-      // A command that changed nothing (play blocked by the browser) still gets an answer,
-      // so the phone does not keep showing what it hoped for.
-      reportSoon()
-    })
-
     // Closing or reloading the tab does not unmount anything, so say goodbye here too.
-    const reportIdle = () => void api.sendState(IDLE_STATE).catch(() => {})
+    const reportIdle = () => {
+      if (stream.awake()) void api.sendState(IDLE_STATE).catch(() => {})
+    }
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) report()
     }
@@ -297,7 +309,7 @@ export function useRemote(
     report()
 
     return () => {
-      events.close()
+      reportRef.current = () => {}
       unsubscribe()
       window.clearTimeout(queued)
       window.clearInterval(clock)
@@ -305,7 +317,7 @@ export function useRemote(
       window.removeEventListener('pageshow', onPageShow)
       reportIdle()
     }
-  }, [engine, clip.id, clip.title])
+  }, [engine, clip.id, clip.title, online, stream])
 }
 
 export const CAM_MODES: CamMode[] = ['off', 'side', 'float']

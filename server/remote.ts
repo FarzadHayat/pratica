@@ -6,14 +6,18 @@ import type { PlayerState, RemoteCommand } from '../shared/types.ts'
 const HEARTBEAT_MS = 20_000
 const COMMANDS = new Set(['toggle', 'seek', 'restart', 'speed', 'speed-set', 'mirror', 'loop', 'section', 'clip'])
 
-type Listener = { send: (event: 'command' | 'state', data: unknown) => void; close: () => void }
+type RemoteEvent = 'command' | 'state' | 'bye'
+type Listener = { send: (event: RemoteEvent, data: unknown) => Promise<void>; close: () => void }
+
+// How long a closing server waits for its goodbye to go out.
+const BYE_MS = 500
 
 export function createRemote() {
   const listeners = new Set<Listener>()
   let latest: PlayerState | null = null
 
-  const broadcast = (event: 'command' | 'state', data: unknown) => {
-    for (const listener of listeners) listener.send(event, data)
+  const broadcast = (event: RemoteEvent, data: unknown) => {
+    for (const listener of listeners) void listener.send(event, data)
   }
 
   const routes = new Hono()
@@ -39,7 +43,7 @@ export function createRemote() {
     c.header('X-Accel-Buffering', 'no')
     return streamSSE(c, async (stream) => {
       const listener: Listener = {
-        send: (event, data) => void stream.writeSSE({ event, data: JSON.stringify(data) }).catch(() => {}),
+        send: (event, data) => stream.writeSSE({ event, data: JSON.stringify(data) }).catch(() => {}),
         close: () => {},
       }
       const gone = new Promise<void>((resolve) => {
@@ -50,7 +54,7 @@ export function createRemote() {
       const beat = setInterval(() => void stream.write(': ping\n\n').catch(() => {}), HEARTBEAT_MS)
       try {
         await stream.write(': connected\n\n')
-        if (latest) listener.send('state', latest)
+        if (latest) void listener.send('state', latest)
         await gone
       } finally {
         clearInterval(beat)
@@ -62,8 +66,15 @@ export function createRemote() {
   return {
     routes,
     listenerCount: () => listeners.size,
-    close() {
-      for (const listener of listeners) listener.close()
+    /**
+     * Ends every stream with a "bye" first. Pages do not reconnect after it until someone uses
+     * them, so an open tab does not wake a server that stopped for being idle.
+     */
+    async close() {
+      const open = [...listeners]
+      const sent = Promise.all(open.map((listener) => listener.send('bye', {})))
+      await Promise.race([sent, new Promise((resolve) => setTimeout(resolve, BYE_MS))])
+      for (const listener of open) listener.close()
     },
   }
 }

@@ -1,10 +1,12 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Clip, PracticeStatus, Section } from '../../shared/types'
-import { formatTime } from '../lib/format'
+import { ConfirmDialog } from '../library/ConfirmDialog'
+import { formatBytes, formatTime } from '../lib/format'
+import { offlineSupported, useSaved } from '../lib/offline'
 import { useLibrary } from '../lib/store'
 import type { Engine } from './engine'
 import { useEngine } from './hooks'
-import { CloseIcon, PlayIcon, StarIcon, TrashIcon } from './icons'
+import { CloseIcon, PlayIcon, SavedIcon, StarIcon, TrashIcon } from './icons'
 import { sortedSections } from './loop'
 
 const STATUSES: { value: PracticeStatus; label: string }[] = [
@@ -77,6 +79,76 @@ function NoteField({ id, rows, placeholder, value, onSave }: NoteFieldProps) {
         if (event.currentTarget.value !== value) onSave(event.currentTarget.value)
       }}
     />
+  )
+}
+
+/** Keeps the clip on this device for practice with no connection, or takes it off again. */
+function KeepOnDevice({ clip }: { clip: Clip }) {
+  const online = useLibrary((s) => s.online)
+  const bytes = useSaved((s) => s.sizes[clip.id])
+  const job = useSaved((s) => s.jobs[clip.id])
+  const note = useSaved((s) => s.notes[clip.id])
+  const [confirming, setConfirming] = useState(false)
+  if (!offlineSupported()) return null
+  const saved = bytes !== undefined
+  const { save, cancel, remove } = useSaved.getState()
+  // The button and the state already say these; only a failure needs to stay on screen.
+  const quiet = !!job || note === 'Saved' || note === 'Removed'
+
+  return (
+    <div className="sec-device">
+      <div className="sec-device-row">
+        {job && (
+          <progress
+            className="sec-progress"
+            max={job.total || 1}
+            value={job.total > 0 ? job.received : undefined}
+            aria-label="Saving to this device"
+          />
+        )}
+        {job && (
+          <span className="sec-size">
+            {formatBytes(job.received)}
+            {job.total > 0 && ` of ${formatBytes(job.total)}`}
+          </span>
+        )}
+        {/* One button throughout, so keyboard focus stays on it when a save starts and ends. */}
+        <button
+          type="button"
+          className={job ? 'btn btn-ghost' : 'btn'}
+          aria-pressed={job ? undefined : saved}
+          disabled={!job && !saved && !online}
+          onClick={() => {
+            if (job) cancel(clip.id)
+            else if (saved) setConfirming(true)
+            else void save(clip)
+          }}
+        >
+          {job ? (
+            'Cancel'
+          ) : (
+            <>
+              <SavedIcon />
+              Keep on device
+              {saved && <span className="sec-size">{formatBytes(bytes)}</span>}
+            </>
+          )}
+        </button>
+      </div>
+      <p className={quiet ? 'visually-hidden' : 'sec-device-note'} role="status">
+        {job ? 'Saving' : (note ?? '')}
+      </p>
+      {confirming && (
+        <ConfirmDialog
+          title="Remove from this device?"
+          confirmLabel="Remove"
+          onConfirm={() => void remove(clip.id)}
+          onClose={() => setConfirming(false)}
+        >
+          {clip.title}, {formatBytes(bytes ?? 0)}
+        </ConfirmDialog>
+      )}
+    </div>
   )
 }
 
@@ -231,6 +303,7 @@ export function SectionsPanel({ clip, engine, focusSectionId, onFocused, onClose
           <StarIcon on={clip.queued} />
           Practise next
         </button>
+        <KeepOnDevice clip={clip} />
         <label className="visually-hidden" htmlFor="clip-note">
           Notes on this clip
         </label>

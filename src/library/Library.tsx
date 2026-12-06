@@ -1,6 +1,8 @@
 import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Clip, SourceKind } from '../../shared/types'
 import { remoteHref } from '../lib/route'
+import { formatBytes } from '../lib/format'
+import { totalBytes, useSaved } from '../lib/offline'
 import { useLibrary } from '../lib/store'
 import { ClipTile } from './ClipTile'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -21,7 +23,7 @@ import {
   type ShowFilter,
   type SortKey,
 } from './helpers'
-import { CloseIcon, PhoneIcon, SearchIcon, SourcesIcon, SyncIcon, WarningIcon } from './icons'
+import { CloseIcon, OfflineIcon, PhoneIcon, SavedIcon, SearchIcon, SourcesIcon, SyncIcon, WarningIcon } from './icons'
 import { SourcesDialog } from './SourcesDialog'
 import { useSync } from './useSync'
 import './library.css'
@@ -47,6 +49,9 @@ export function Library() {
   const loaded = useLibrary((s) => s.loaded)
   const loadError = useLibrary((s) => s.error)
   const removeClip = useLibrary((s) => s.removeClip)
+  const online = useLibrary((s) => s.online)
+  const sizes = useSaved((s) => s.sizes)
+  const savedIds = useMemo(() => new Set(Object.keys(sizes)), [sizes])
   const sync = useSync()
   const searchId = useId()
   const sortId = useId()
@@ -65,8 +70,8 @@ export function Library() {
 
   const search = useDeferredValue(view.search)
   const shown = useMemo(
-    () => visibleClips(clips, { search, sourceId: view.sourceId, show: view.show, sort: view.sort }),
-    [clips, search, view.sourceId, view.show, view.sort],
+    () => visibleClips(clips, { search, sourceId: view.sourceId, show: view.show, saved: view.saved, sort: view.sort }, savedIds),
+    [clips, search, view.sourceId, view.show, view.saved, view.sort, savedIds],
   )
   const perSource = useMemo(() => countBySource(clips), [clips])
 
@@ -122,23 +127,35 @@ export function Library() {
           />
         </div>
         <div className="lib-actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={sync.running || sources.length === 0}
-            onClick={() => void sync.start()}
-          >
-            <SyncIcon />
-            <span>Sync</span>
-          </button>
-          <button type="button" className="btn" onClick={() => setSourcesKind('instagram')}>
-            <SourcesIcon />
-            <span>Sources</span>
-          </button>
-          <a className="btn" href={remoteHref}>
-            <PhoneIcon />
-            <span>Remote</span>
-          </a>
+          <p className="lib-offline" role="status">
+            {!online && (
+              <>
+                <OfflineIcon />
+                Offline
+              </>
+            )}
+          </p>
+          {online && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={sync.running || sources.length === 0}
+                onClick={() => void sync.start()}
+              >
+                <SyncIcon />
+                <span>Sync</span>
+              </button>
+              <button type="button" className="btn" onClick={() => setSourcesKind('instagram')}>
+                <SourcesIcon />
+                <span>Sources</span>
+              </button>
+              <a className="btn" href={remoteHref}>
+                <PhoneIcon />
+                <span>Remote</span>
+              </a>
+            </>
+          )}
         </div>
       </header>
 
@@ -171,7 +188,13 @@ export function Library() {
       )}
 
       <main className="lib-main">
-        {loaded && !hasClips && sources.length === 0 && !loadError && (
+        {loaded && !hasClips && !online && (
+          <section className="lib-empty">
+            <h2>Not connected</h2>
+          </section>
+        )}
+
+        {loaded && online && !hasClips && sources.length === 0 && !loadError && (
           <section className="lib-empty">
             <div className="lib-empty-frames" aria-hidden="true">
               <span />
@@ -190,7 +213,7 @@ export function Library() {
           </section>
         )}
 
-        {loaded && !hasClips && sources.length > 0 && (
+        {loaded && online && !hasClips && sources.length > 0 && (
           <section className="lib-empty">
             <h2>Nothing here yet</h2>
             <div className="lib-empty-actions">
@@ -243,6 +266,23 @@ export function Library() {
                   </button>
                 ))}
               </div>
+              {(savedIds.size > 0 || view.saved) && (
+                <div className="lib-chip-set" role="group" aria-label="Device">
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={view.saved}
+                    onClick={() => change({ saved: !view.saved })}
+                  >
+                    <SavedIcon />
+                    On this device
+                    <span className="lib-chip-count">
+                      <span className="visually-hidden">, using </span>
+                      {formatBytes(totalBytes(sizes))}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="lib-toolbar">
