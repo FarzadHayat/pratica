@@ -180,6 +180,9 @@ export function createIngest(store: Store) {
       }
     },
 
+    /** True while a practice copy is being made or waiting to be. */
+    working: () => busy || queue.length > 0,
+
     /** Resolves when the queue is empty. */
     idle: () => (busy ? new Promise<void>((resolve) => waiters.push(resolve)) : Promise.resolve()),
 

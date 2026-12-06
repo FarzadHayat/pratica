@@ -1,7 +1,7 @@
 // Starts Espelho. Settings come from the environment, see the defaults below.
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { serve } from '@hono/node-server'
+import { createAdaptorServer } from '@hono/node-server'
 import { createApp } from './app.ts'
 
 const env = process.env
@@ -16,9 +16,37 @@ const espelho = createApp({
   shareUrl: env.ESPELHO_SHARE_URL,
 })
 
-const server = serve({ fetch: espelho.app.fetch, hostname, port }, (info) => {
-  console.log(`Espelho is running at http://${hostname.includes(':') ? `[${hostname}]` : hostname}:${info.port}`)
+// Minutes without a request before the server stops itself. Only used when systemd started it
+// on demand; set ESPELHO_IDLE_MINUTES=0 to keep it running.
+const idleMinutes = env.ESPELHO_IDLE_MINUTES === undefined ? 20 : Number(env.ESPELHO_IDLE_MINUTES)
+let lastRequest = Date.now()
+
+const server = createAdaptorServer({
+  fetch: (req, bindings) => {
+    lastRequest = Date.now()
+    return espelho.app.fetch(req, bindings)
+  },
 })
+
+// systemd socket activation hands over the listening socket as file descriptor 3.
+const activated = Number(env.LISTEN_FDS) >= 1
+if (activated) {
+  server.listen({ fd: 3 }, () => console.log('Espelho started on demand'))
+  if (idleMinutes > 0) {
+    setInterval(() => {
+      const busy = espelho.sync.running() || espelho.ingest.working()
+      if (busy) lastRequest = Date.now()
+      else if (Date.now() - lastRequest > idleMinutes * 60_000) {
+        console.log(`Nothing to do for ${idleMinutes} minutes, stopping`)
+        shutdown()
+      }
+    }, 30_000).unref()
+  }
+} else {
+  server.listen(port, hostname, () => {
+    console.log(`Espelho is running at http://${hostname.includes(':') ? `[${hostname}]` : hostname}:${port}`)
+  })
+}
 
 let closing = false
 function shutdown() {

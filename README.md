@@ -45,8 +45,12 @@ A bluetooth foot pedal or remote works as a keyboard. A phone works as a remote 
 The server only listens on this computer. To reach it from other devices, with the camera working, share it over Tailscale:
 
 ```
-tailscale serve --bg http://localhost:4747
+tailscale serve --bg --https=4747 http://127.0.0.1:4747
 ```
+
+### Start on demand
+
+`espelho.socket` (a systemd user unit, kept in the dotfiles) holds port 4747 and starts the server when something opens it, so opening the address on the phone is all it takes. The server stops itself after 20 minutes with no requests, unless a sync or practice copy is still running. The computer has to be on and awake.
 
 ## Settings
 
@@ -58,6 +62,7 @@ Environment variables, all optional:
 | `ESPELHO_HOST` | `127.0.0.1` | Address to listen on |
 | `ESPELHO_DATA` | `~/.local/share/espelho` | Library, downloads and practice copies |
 | `ESPELHO_ALLOWED_HOSTS` | none | Extra host names allowed to reach the server |
+| `ESPELHO_IDLE_MINUTES` | 20 | When started on demand, stop after this many minutes with no requests. 0 keeps it running |
 | `ESPELHO_SHARE_URL` | none | The https address shown for phones |
 
 ## Checks
