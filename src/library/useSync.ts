@@ -65,11 +65,13 @@ export function useSync() {
     return mine
   }, [])
 
+  const mode = useLibrary((s) => s.mode)
+
   // Pick up a run that was already going when the page opened. This is the only check: the
   // server is polled only while a run is going, so an open page lets it stop when idle.
   useEffect(() => {
     const mine = begin()
-    if (useLibrary.getState().online) {
+    if (mode === 'server' && useLibrary.getState().online) {
       api
         .syncState()
         .then((state) => {
@@ -81,7 +83,7 @@ export function useSync() {
       token.current = null
       clearTimeout(timer.current)
     }
-  }, [begin, follow])
+  }, [begin, follow, mode])
 
   const start = useCallback(
     async (sourceId?: string) => {

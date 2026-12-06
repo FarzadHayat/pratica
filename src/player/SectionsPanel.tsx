@@ -84,12 +84,13 @@ function NoteField({ id, rows, placeholder, value, onSave }: NoteFieldProps) {
 
 /** Keeps the clip on this device for practice with no connection, or takes it off again. */
 function KeepOnDevice({ clip }: { clip: Clip }) {
+  const mode = useLibrary((s) => s.mode)
   const online = useLibrary((s) => s.online)
   const bytes = useSaved((s) => s.sizes[clip.id])
   const job = useSaved((s) => s.jobs[clip.id])
   const note = useSaved((s) => s.notes[clip.id])
   const [confirming, setConfirming] = useState(false)
-  if (!offlineSupported()) return null
+  if (mode === 'standalone' || !offlineSupported()) return null
   const saved = bytes !== undefined
   const { save, cancel, remove } = useSaved.getState()
   // The button and the state already say these; only a failure needs to stay on screen.

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Prática</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="pop">
+      <header class="pop-head">
+        <h1>Prática</h1>
+        <a id="open-app" class="link" href="#" target="_blank" rel="noreferrer">Open app</a>
+      </header>
+
+      <section class="card">
+        <p id="target-label" class="target">Checking Instagram tab...</p>
+        <div class="actions">
+          <button id="send-btn" type="button" class="btn btn-tape" disabled>Send to Prática</button>
+          <button id="cancel-btn" type="button" class="btn" hidden>Cancel</button>
+        </div>
+        <progress id="progress" max="1" value="0" hidden></progress>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <label class="field-row" for="app-url">
+        <span>Prática address</span>
+        <input id="app-url" type="url" placeholder="https://your-pratica-site" autocomplete="off" spellcheck="false" />
+      </label>
+    </main>
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>

@@ -2,7 +2,26 @@
 
 Practise dance moves from your saved videos. Prática ("practice session" in Portuguese) keeps a library of clips from your Instagram saved collections and from folders on this computer, and plays them in a player built for drilling: loop a part, slow it down, mirror it, and watch yourself next to it.
 
-## Run it
+## Two ways to run it
+
+### 1. Zero-backend web app (browser only + Instagram extension)
+
+Build a static site you can deploy anywhere (Cloudflare Pages, GitHub Pages, Netlify):
+
+```
+pnpm install
+pnpm build:static
+```
+
+Open it in any browser and pick videos, pick a folder, or drop files onto the page. Everything stays in your browser (IndexedDB and Cache Storage) with nothing uploaded.
+
+To pull clips from your own Instagram saved collections or reels with no server:
+
+1. Open `chrome://extensions` (Chrome, Chromium, Brave, or Edge), turn on Developer mode, and load the `extension/` folder.
+2. Open any saved collection or reel on `instagram.com` while signed in.
+3. Click the Prática extension icon, set your Prática address if needed, and press **Send to Prática**.
+
+### 2. Local server (PC + phone remote + smooth practice copies)
 
 ```
 pnpm install
@@ -76,5 +95,6 @@ pnpm test
 pnpm lint
 node tests/player-check.mjs   # needs: pnpm exec vite --port 5799
 node tests/e2e-check.mjs http://localhost:4747
-node tests/offline-check.mjs  # after pnpm build; starts its own server
+node tests/offline-check.mjs     # after pnpm build; starts its own server
+node tests/standalone-check.mjs  # after pnpm build; tests zero-backend static mode
 ```

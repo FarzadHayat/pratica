@@ -26,13 +26,16 @@ import './player.css'
 
 export function Player({ clipId }: { clipId: string }) {
   const clip = useLibrary((s) => s.clips.find((c) => c.id === clipId))
+  const mode = useLibrary((s) => s.mode)
   const loaded = useLibrary((s) => s.loaded)
   const online = useLibrary((s) => s.online)
   const ready = useSaved((s) => s.ready)
   const saved = useSaved((s) => clipId in s.sizes)
-  const src = useVideoSource(clip, ready && (saved || online), saved)
+  const standalone = mode === 'standalone'
+  const canStream = !standalone && online
+  const src = useVideoSource(clip, ready && (saved || canStream), saved)
 
-  if (!clip || (src === null && ready && !online && !saved)) {
+  if (!clip || (src === null && ready && !canStream && !saved)) {
     return (
       <main className="pl-missing">
         {loaded && <h1>{clip ? 'Not on this device' : 'That clip is not in the library'}</h1>}

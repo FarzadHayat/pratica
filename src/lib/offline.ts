@@ -43,6 +43,7 @@ interface SavedStore {
   batchError: string | null
   init: () => Promise<void>
   save: (clip: Clip) => Promise<SaveOutcome>
+  putBlob: (clipId: string, video: Blob) => Promise<number>
   saveMany: (clips: Clip[]) => Promise<void>
   cancel: (clipId: string) => void
   cancelBatch: () => void
@@ -54,6 +55,7 @@ interface SavedStore {
 }
 
 const controllers = new Map<string, AbortController>()
+const memoryBlobs = new Map<string, Blob>()
 let askedToPersist = false
 let batchController: AbortController | null = null
 let batchClipId: string | null = null
@@ -223,6 +225,28 @@ export const useSaved = create<SavedStore>((set, get) => ({
     }
   },
 
+  putBlob: async (clipId, video) => {
+    const bytes = video.size
+    if (!offlineSupported()) {
+      memoryBlobs.set(clipId, video)
+      set((s) => ({ sizes: { ...s.sizes, [clipId]: bytes } }))
+      return bytes
+    }
+    if (!askedToPersist) {
+      askedToPersist = true
+      await navigator.storage?.persist?.().catch(() => false)
+    }
+    const cache = await caches.open(CACHE)
+    await cache.put(
+      videoKey(clipId),
+      new Response(video, {
+        headers: { 'content-type': video.type || 'video/mp4', [BYTES]: String(bytes) },
+      }),
+    )
+    set((s) => ({ sizes: { ...s.sizes, [clipId]: bytes } }))
+    return bytes
+  },
+
   saveMany: async (clips) => {
     if (!offlineSupported() || batchController) return
     const todo = clips.filter((c) => !(c.id in get().sizes) && !controllers.has(c.id))
@@ -266,7 +290,11 @@ export const useSaved = create<SavedStore>((set, get) => ({
 
   remove: async (clipId) => {
     get().cancel(clipId)
-    if (!offlineSupported()) return
+    memoryBlobs.delete(clipId)
+    if (!offlineSupported()) {
+      set((s) => ({ sizes: without(s.sizes, clipId), notes: { ...s.notes, [clipId]: 'Removed' } }))
+      return
+    }
     try {
       const cache = await caches.open(CACHE)
       const entry = await cache.match(videoKey(clipId))
@@ -296,6 +324,8 @@ export const useSaved = create<SavedStore>((set, get) => ({
 
 /** A blob URL for a saved clip's video, or null if it is not on this device. The caller revokes it. */
 export async function savedVideoUrl(clipId: string): Promise<string | null> {
+  const mem = memoryBlobs.get(clipId)
+  if (mem) return URL.createObjectURL(mem)
   if (!offlineSupported()) return null
   try {
     const cache = await caches.open(CACHE)

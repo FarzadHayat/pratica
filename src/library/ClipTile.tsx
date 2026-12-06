@@ -23,10 +23,12 @@ interface Props {
 
 export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
   const patchClip = useLibrary((s) => s.patchClip)
+  const mode = useLibrary((s) => s.mode)
   const online = useLibrary((s) => s.online)
   const saved = useSaved((s) => clip.id in s.sizes)
+  const standalone = mode === 'standalone'
   // With no connection only clips kept on this device can play.
-  const unavailable = !online && !saved
+  const unavailable = !standalone && !online && !saved
   const menuId = useId()
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
@@ -40,7 +42,7 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
   useEffect(() => () => clearTimeout(previewTimer.current), [])
 
   const armPreview = () => {
-    if (preview || !online || !previewsAllowed()) return
+    if (preview || standalone || !online || !previewsAllowed()) return
     clearTimeout(previewTimer.current)
     previewTimer.current = setTimeout(() => setPreview(true), PREVIEW_DELAY_MS)
   }
@@ -85,7 +87,7 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
       onPointerLeave={stopPreview}
     >
       <div className="lib-poster">
-        <img src={clip.posterUrl} alt="" width={360} height={640} loading="lazy" decoding="async" />
+        {clip.posterUrl && <img src={clip.posterUrl} alt="" width={360} height={640} loading="lazy" decoding="async" />}
         {preview && (
           <video
             className="lib-preview"
@@ -101,7 +103,7 @@ export const ClipTile = memo(function ClipTile({ clip, onDelete }: Props) {
             onPlaying={() => setPreviewPlaying(true)}
           />
         )}
-        {saved && (
+        {!standalone && saved && (
           <span className="lib-saved">
             <SavedIcon />
             <span className="visually-hidden">On this device</span>

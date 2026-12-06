@@ -35,6 +35,7 @@ function serviceWorkerAssets(): Plugin {
 }
 
 export default defineConfig({
+  base: process.env.VITE_BASE || '/',
   plugins: [react(), serviceWorkerAssets()],
   server: {
     port: 5747,

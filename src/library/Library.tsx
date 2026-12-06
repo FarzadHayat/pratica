@@ -24,6 +24,7 @@ import {
   type SortKey,
 } from './helpers'
 import { CloseIcon, OfflineIcon, PhoneIcon, SavedIcon, SearchIcon, SourcesIcon, SyncIcon, WarningIcon } from './icons'
+import { LocalSourcesDialog } from './LocalSourcesDialog'
 import { SourcesDialog } from './SourcesDialog'
 import { useSync } from './useSync'
 import './library.css'
@@ -44,12 +45,19 @@ const SHOW_CHIPS: { value: ShowFilter; label: string }[] = [
 ]
 
 export function Library() {
+  const mode = useLibrary((s) => s.mode)
   const clips = useLibrary((s) => s.clips)
   const sources = useLibrary((s) => s.sources)
   const loaded = useLibrary((s) => s.loaded)
   const loadError = useLibrary((s) => s.error)
   const removeClip = useLibrary((s) => s.removeClip)
+  const importFiles = useLibrary((s) => s.importFiles)
+  const importing = useLibrary((s) => s.importing)
+  const importError = useLibrary((s) => s.importError)
+  const dismissImportError = useLibrary((s) => s.dismissImportError)
+  const extensionVersion = useLibrary((s) => s.extensionVersion)
   const online = useLibrary((s) => s.online)
+  const standalone = mode === 'standalone'
   const sizes = useSaved((s) => s.sizes)
   const batch = useSaved((s) => s.batch)
   const batchError = useSaved((s) => s.batchError)
@@ -61,9 +69,13 @@ export function Library() {
   const sync = useSync()
   const searchId = useId()
   const sortId = useId()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const folderInputRef = useRef<HTMLInputElement>(null)
 
   const [savedView, setView] = useState<LibraryView>(() => parseView(readSession(VIEW_KEY)))
   const [sourcesKind, setSourcesKind] = useState<SourceKind | null>(null)
+  const [localDialogOpen, setLocalDialogOpen] = useState(false)
+  const [dropping, setDropping] = useState(false)
   const [deleting, setDeleting] = useState<Clip | null>(null)
   const [removingClips, setRemovingClips] = useState<Clip[] | null>(null)
 
@@ -84,7 +96,7 @@ export function Library() {
   const unsavedCount = useMemo(() => shown.reduce((n, clip) => (clip.id in sizes ? n : n + 1), 0), [shown, sizes])
   const shownBytes = useMemo(() => shown.reduce((sum, clip) => sum + (sizes[clip.id] ?? 0), 0), [shown, sizes])
   const allShownSaved = shown.length > 0 && unsavedCount === 0
-  const showKeepAll = offlineSupported() && (!!batch || (shown.length > 0 && (online || allShownSaved)))
+  const showKeepAll = !standalone && offlineSupported() && (!!batch || (shown.length > 0 && (online || allShownSaved)))
   const removingBytes = removingClips ? removingClips.reduce((sum, clip) => sum + (sizes[clip.id] ?? 0), 0) : 0
 
   // Coming back from a clip lands where the dancer left the wall.
@@ -118,8 +130,61 @@ export function Library() {
 
   const hasClips = clips.length > 0
 
+  const pickFiles = () => fileInputRef.current?.click()
+  const pickFolder = () => folderInputRef.current?.click()
+
   return (
-    <div className="lib">
+    <div
+      className="lib"
+      data-dropping={dropping || undefined}
+      onDragOver={(event) => {
+        if (!standalone || !event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        if (!dropping) setDropping(true)
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) setDropping(false)
+      }}
+      onDrop={(event) => {
+        if (!standalone) return
+        event.preventDefault()
+        setDropping(false)
+        const files = Array.from(event.dataTransfer.files)
+        if (files.length > 0) void importFiles(files)
+      }}
+    >
+      {standalone && (
+        <>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="video/*"
+            multiple
+            className="visually-hidden"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? [])
+              event.currentTarget.value = ''
+              if (files.length > 0) void importFiles(files)
+            }}
+          />
+          <input
+            ref={folderInputRef}
+            type="file"
+            multiple
+            className="visually-hidden"
+            tabIndex={-1}
+            aria-hidden="true"
+            {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? [])
+              event.currentTarget.value = ''
+              if (files.length > 0) void importFiles(files)
+            }}
+          />
+        </>
+      )}
       <header className="lib-header">
         <h1 className="lib-wordmark">Prática</h1>
         <div className="lib-search" role="search">
@@ -139,55 +204,104 @@ export function Library() {
           />
         </div>
         <div className="lib-actions">
-          <p className="lib-offline" role="status">
-            {!online && (
-              <>
-                <OfflineIcon />
-                Offline
-              </>
-            )}
-          </p>
-          {online && (
+          {standalone ? (
+            <button type="button" className="btn" onClick={() => setLocalDialogOpen(true)}>
+              <SourcesIcon />
+              <span>Add videos</span>
+            </button>
+          ) : (
             <>
-              <button
-                type="button"
-                className="btn"
-                disabled={sync.running || sources.length === 0}
-                onClick={() => void sync.start()}
-              >
-                <SyncIcon />
-                <span>Sync</span>
-              </button>
-              <button type="button" className="btn" onClick={() => setSourcesKind('instagram')}>
-                <SourcesIcon />
-                <span>Sources</span>
-              </button>
-              <a className="btn" href={remoteHref}>
-                <PhoneIcon />
-                <span>Remote</span>
-              </a>
+              <p className="lib-offline" role="status">
+                {!online && (
+                  <>
+                    <OfflineIcon />
+                    Offline
+                  </>
+                )}
+              </p>
+              {online && mode === 'server' && (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={sync.running || sources.length === 0}
+                    onClick={() => void sync.start()}
+                  >
+                    <SyncIcon />
+                    <span>Sync</span>
+                  </button>
+                  <button type="button" className="btn" onClick={() => setSourcesKind('instagram')}>
+                    <SourcesIcon />
+                    <span>Sources</span>
+                  </button>
+                  <a className="btn" href={remoteHref}>
+                    <PhoneIcon />
+                    <span>Remote</span>
+                  </a>
+                </>
+              )}
             </>
           )}
         </div>
       </header>
 
-      <div className="lib-sync" role="status" aria-live="polite" data-kind={sync.view.kind}>
-        {sync.view.kind === 'running' && (
+      <div
+        className="lib-sync"
+        role="status"
+        aria-live="polite"
+        data-kind={
+          standalone
+            ? importing
+              ? 'running'
+              : importError
+                ? 'error'
+                : 'idle'
+            : sync.view.kind
+        }
+      >
+        {standalone ? (
           <>
-            <span className="lib-sync-text">{sync.view.message}</span>
-            {sync.view.total > 0 && (
-              <progress max={sync.view.total} value={sync.view.done} aria-label="Sync progress" />
+            {importing && (
+              <>
+                <span className="lib-sync-text">
+                  {importing.label}
+                  {importing.total > 0 ? ` ${Math.min(importing.done + 1, importing.total)} of ${importing.total}` : ''}
+                </span>
+                {importing.total > 0 && (
+                  <progress max={importing.total} value={importing.done} aria-label="Import progress" />
+                )}
+              </>
+            )}
+            {!importing && importError && (
+              <>
+                <WarningIcon />
+                <span className="lib-sync-text">{importError}</span>
+                <button type="button" className="btn btn-icon btn-ghost" aria-label="Dismiss" onClick={dismissImportError}>
+                  <CloseIcon />
+                </button>
+              </>
             )}
           </>
-        )}
-        {sync.view.kind === 'finished' && <span className="lib-sync-text">{sync.view.message}</span>}
-        {sync.view.kind === 'error' && (
+        ) : (
           <>
-            <WarningIcon />
-            <span className="lib-sync-text">{sync.view.message}</span>
-            <button type="button" className="btn btn-icon btn-ghost" aria-label="Dismiss" onClick={sync.dismiss}>
-              <CloseIcon />
-            </button>
+            {sync.view.kind === 'running' && (
+              <>
+                <span className="lib-sync-text">{sync.view.message}</span>
+                {sync.view.total > 0 && (
+                  <progress max={sync.view.total} value={sync.view.done} aria-label="Sync progress" />
+                )}
+              </>
+            )}
+            {sync.view.kind === 'finished' && <span className="lib-sync-text">{sync.view.message}</span>}
+            {sync.view.kind === 'error' && (
+              <>
+                <WarningIcon />
+                <span className="lib-sync-text">{sync.view.message}</span>
+                <button type="button" className="btn btn-icon btn-ghost" aria-label="Dismiss" onClick={sync.dismiss}>
+                  <CloseIcon />
+                </button>
+              </>
+            )}
           </>
         )}
       </div>
@@ -200,13 +314,35 @@ export function Library() {
       )}
 
       <main className="lib-main">
-        {loaded && !hasClips && !online && (
+        {loaded && !hasClips && standalone && (
+          <section className="lib-empty">
+            <div className="lib-empty-frames" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+            <h2>Add your dance videos</h2>
+            <div className="lib-empty-actions">
+              <button type="button" className="btn btn-tape" onClick={pickFiles}>
+                Pick videos
+              </button>
+              <button type="button" className="btn" onClick={pickFolder}>
+                Pick a folder
+              </button>
+              <button type="button" className="btn" onClick={() => setLocalDialogOpen(true)}>
+                {extensionVersion ? 'Instagram connected' : 'Instagram extension'}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {loaded && !hasClips && !standalone && !online && (
           <section className="lib-empty">
             <h2>Not connected</h2>
           </section>
         )}
 
-        {loaded && online && !hasClips && sources.length === 0 && !loadError && (
+        {loaded && !standalone && online && !hasClips && sources.length === 0 && !loadError && (
           <section className="lib-empty">
             <div className="lib-empty-frames" aria-hidden="true">
               <span />
@@ -225,7 +361,7 @@ export function Library() {
           </section>
         )}
 
-        {loaded && online && !hasClips && sources.length > 0 && (
+        {loaded && !standalone && online && !hasClips && sources.length > 0 && (
           <section className="lib-empty">
             <h2>Nothing here yet</h2>
             <div className="lib-empty-actions">
@@ -278,7 +414,7 @@ export function Library() {
                   </button>
                 ))}
               </div>
-              {(savedIds.size > 0 || view.saved) && (
+              {!standalone && (savedIds.size > 0 || view.saved) && (
                 <div className="lib-chip-set" role="group" aria-label="Device">
                   <button
                     type="button"
@@ -395,6 +531,14 @@ export function Library() {
           </>
         )}
       </main>
+
+      {localDialogOpen && (
+        <LocalSourcesDialog
+          onPickFiles={pickFiles}
+          onPickFolder={pickFolder}
+          onClose={() => setLocalDialogOpen(false)}
+        />
+      )}
 
       {sourcesKind && (
         <SourcesDialog

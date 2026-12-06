@@ -56,7 +56,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = (await res.json().catch(() => null)) as { error?: string } | null
     throw new HttpError(body?.error ?? `Request failed (${res.status})`, res.status)
   }
-  return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
+  if (res.status === 204) return undefined as T
+  // A static host SPA fallback returns 200 text/html for /api/*; treat it as no server.
+  if (!(res.headers.get('content-type') ?? '').includes('application/json')) {
+    throw new HttpError('No server', 404)
+  }
+  return (await res.json()) as T
 }
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })

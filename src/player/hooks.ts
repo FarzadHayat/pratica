@@ -218,8 +218,8 @@ export function useRemote(
   actionsRef.current = actions
   const sectionRef = useRef(sectionName)
   sectionRef.current = sectionName
-  // With no connection the remote stays quiet: nothing to hear, nobody to tell.
-  const online = useLibrary((s) => s.online)
+  // With no connection or in standalone mode the remote stays quiet.
+  const online = useLibrary((s) => s.online && s.mode === 'server')
   const reportRef = useRef<() => void>(() => {})
 
   const onCommand = (data: string) => {
