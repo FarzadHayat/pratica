@@ -1,9 +1,10 @@
 // Instagram sources: reads a saved collection with gallery-dl and downloads its videos.
 // Everything here is careful with the account: one run, no retries, stop at the first sign of trouble.
 import { spawn } from 'node:child_process'
-import { readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { access, constants } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { SourceRow, Store } from './db.ts'
 import { SyncError } from './folder.ts'
 import type { Ingest } from './ingest.ts'
@@ -113,6 +114,9 @@ function diagnose(text: string, browser: string): Trouble | null {
   if (/\b401\b/.test(text)) {
     return { message: `Instagram refused the request. Wait an hour, check you are still logged in to Instagram in ${name}, then sync again.`, throttled: true }
   }
+  if (/could not be decrypted|no key found|Failed to read from GNOME keyring/i.test(text)) {
+    return { message: `Could not read the Instagram login saved in ${name}. Unlock your keyring (log in to the desktop again), then sync again.`, throttled: false }
+  }
   if (/accounts\/login|redirect to (login|home)|login_required|AuthRequired|AuthorizationError|AuthenticationError|credentials required|\b403\b/i.test(text)) {
     return { message: `Instagram asked to log in again. Open Instagram in ${name}, then sync again.`, throttled: false }
   }
@@ -133,8 +137,31 @@ export interface InstagramContext {
   report: (phase: 'listing' | 'downloading' | 'processing', message: string, done?: number, total?: number) => void
 }
 
+const KEYRING_WRAPPER = fileURLToPath(new URL('./gallery-dl-keyring.py', import.meta.url))
+
+/**
+ * How to start gallery-dl. On Linux the installed gallery-dl picks the wrong keyring key when
+ * Electron apps are around, so it is started through a small wrapper that picks the browser's own.
+ */
+function launcher(galleryDl: string): { command: string; args: string[]; keyring: boolean } {
+  const plain = { command: galleryDl, args: [], keyring: false }
+  if (process.platform !== 'linux' || galleryDl !== 'gallery-dl') return plain
+  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
+    const script = join(dir, galleryDl)
+    if (!existsSync(script)) continue
+    try {
+      const python = /^#!\s*(\S*python[\d.]*)\s*$/m.exec(readFileSync(script, 'utf8').slice(0, 200))?.[1]
+      return python ? { command: python, args: [KEYRING_WRAPPER], keyring: true } : plain
+    } catch {
+      return plain
+    }
+  }
+  return plain
+}
+
 /** Our own gallery-dl config. The user's config is never loaded. Holds no cookie values, only the browser name. */
-function writeConfig(store: Store, skipStems: string[]): string {
+function writeConfig(store: Store, skipStems: string[], keyring: boolean): string {
+  const browser = store.cookieBrowser()
   const file = join(store.dataDir, 'gallery-dl.json')
   const skip = skipStems.length > 0 ? ` and (post_shortcode + '_' + str(num)) not in (${skipStems.map((s) => `'${s}'`).join(', ')},)` : ''
   const config = {
@@ -143,7 +170,8 @@ function writeConfig(store: Store, skipStems: string[]): string {
       instagram: {
         directory: [],
         filename: '{post_shortcode}_{num}.{extension}',
-        cookies: [store.cookieBrowser()],
+        // Hyprland is not a desktop gallery-dl knows, so it would not look in the keyring at all.
+        cookies: keyring && browser !== 'firefox' ? [browser, null, 'gnomekeyring'] : [browser],
         'sleep-request': '8.0-15.0',
         retries: 0,
         videos: 'merged',
@@ -165,7 +193,8 @@ interface RunResult {
 
 function runGalleryDl(ctx: InstagramContext, args: string[], browser: string): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(ctx.galleryDl, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const launch = launcher(ctx.galleryDl)
+    const child = spawn(launch.command, [...launch.args, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
     const out: Buffer[] = []
     let trouble: Trouble | null = null
     let pending = ''
@@ -214,7 +243,7 @@ export async function syncInstagram(ctx: InstagramContext, source: SourceRow): P
     const later = /^(.+)-(\d+)$/.exec(rest)
     return later ? [`${rest}_1`, `${later[1]}_${later[2]}`] : [`${rest}_1`]
   })
-  const base = ['--config-ignore', '--config', writeConfig(store, skipStems), '--no-input', '--no-colors']
+  const base = ['--config-ignore', '--config', writeConfig(store, skipStems, launcher(ctx.galleryDl).keyring), '--no-input', '--no-colors']
 
   // 1. The full current membership of the collection.
   report('listing', `Reading ${source.name} from Instagram`)
