@@ -4,3 +4,4 @@ dist-static
 *.tsbuildinfo
 .env*
 test-data
+tmp
